@@ -16,7 +16,7 @@ function M.toggle_tiling()
 end
 
 -- Диалоги всегда свободные, даже в режиме плитки
-for _, class in ipairs({ "org.calisto.welcome", "org.calisto.first", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares" }) do
+for _, class in ipairs({ "org.calisto.welcome", "org.calisto.first", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares", "org.gnome.NautilusPreviewer" }) do
 	hl.window_rule({ match = { class = "^(" .. class .. ")$" }, float = true, center = true })
 end
 hl.window_rule({ match = { title = "^(Picture-in-Picture|Bild-im-Bild|Картинка в картинке)$" }, float = true, pin = true })

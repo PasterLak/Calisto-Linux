@@ -22,6 +22,7 @@ if [[ ! -f ~/.config/calisto/first-done && ! -f ~/.config/calisto/gpu-done ]]; t
 fi
 calisto-apps --gapplication-service &
 calisto-power &
+echo '[]' > "$XDG_RUNTIME_DIR/calisto-drives.json"; calisto-drives &
 {
   fast=0
   while hyprctl version >/dev/null 2>&1; do

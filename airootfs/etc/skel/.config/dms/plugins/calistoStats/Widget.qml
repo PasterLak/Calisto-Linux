@@ -10,7 +10,7 @@ Pill {
     id: root
     readonly property real temp: DgopService.cpuTemperature
     readonly property string tempText: temp > 0 ? Math.round(temp) + "°" : "–"
-    readonly property string memText: (DgopService.usedMemoryKB / 1048576).toFixed(1)
+    readonly property string memText: (Math.max(0, DgopService.totalMemoryKB / 1024 - DgopService.availableMemoryMB) / 1024).toFixed(1)
 
     Component.onCompleted: DgopService.addRef(["cpu", "memory", "system"])
     Component.onDestruction: DgopService.removeRef(["cpu", "memory", "system"])

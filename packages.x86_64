@@ -119,6 +119,7 @@ noto-fonts-emoji
 # --- программы
 pcmanfm-qt
 nautilus
+sushi
 gvfs
 gvfs-mtp
 gvfs-smb

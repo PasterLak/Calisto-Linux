@@ -22,6 +22,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 |---|---|
 | Super+F1 | list of all shortcuts |
 | Super+Enter | terminal; if a folder is open, the terminal starts there |
+| Space on a file | preview as on a Mac, on the desktop and in Files. Again closes it |
 | Super (alone) or Super+D | programs and search |
 | Super+R | quick search: programs, files, commands |
 | Super+E, Super+B | files, browser |
@@ -69,7 +70,7 @@ Old touchpads (for example ThinkPad X220) may only recognize two fingers. Use Su
 
 ## The desktop
 
-- **Panel, left:** programs, three workspaces, pinned and open programs, downloads, trash.
+- **Panel, left:** programs, three workspaces, pinned and open programs, downloads, connected drives (click to open or eject), trash. Drives also appear on the desktop.
 - **Panel, center:** processor temperature, used memory in gigabytes, clock, music.
 - **Panel, right:** tray, clipboard, caffeine (cup), keyboard layout, sound, network and quick settings, battery, notifications, updates, settings (gear), power (red).
 - **Gear:** a click opens Calisto Settings, a right click opens all settings of the shell.

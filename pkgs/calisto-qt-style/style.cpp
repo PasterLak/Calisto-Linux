@@ -1,6 +1,8 @@
 // Стиль Qt для Calisto: Fusion с закруглёнными полупрозрачными меню.
 // В pcmanfm-qt пункт «Настройки рабочего стола» открывает окно calisto-desk.
+#include <QAbstractItemView>
 #include <QAction>
+#include <QFileInfo>
 #include <QApplication>
 #include <QMenu>
 #include <QPainter>
@@ -8,7 +10,9 @@
 #include <QProcess>
 #include <QProxyStyle>
 #include <QStandardPaths>
+#include <QKeyEvent>
 #include <QMouseEvent>
+#include <QUrl>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
 #include <QStylePlugin>
@@ -42,6 +46,7 @@ public:
             request(Exclusive);
             QTimer::singleShot(80, this, [this] { if (state == Exclusive) request(OnDemand); });
             break;
+        case QEvent::KeyPress: if (auto *k = static_cast<QKeyEvent *>(e); k->key() == Qt::Key_Space && k->modifiers() == Qt::NoModifier) return preview(); break;
         case QEvent::Enter: inside = true; break;
         case QEvent::Leave: inside = false; later(); break;
         case QEvent::FocusIn: case QEvent::FocusOut: later(); break;
@@ -51,6 +56,23 @@ public:
     }
 
 private:
+    bool preview() {
+        const QWidget *f = QApplication::focusWidget();
+        if (QApplication::activePopupWidget() || (f && (f->inherits("QLineEdit") || f->inherits("QTextEdit") || f->inherits("QPlainTextEdit")))) return false;
+        for (auto *v : desk->findChildren<QAbstractItemView *>()) {
+            if (!v->isVisible() || !v->selectionModel()) continue;
+            const QModelIndexList chosen = v->selectionModel()->selectedIndexes();
+            if (chosen.isEmpty()) continue;
+            const QString path = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + QLatin1Char('/') + chosen.first().data().toString();
+            if (!QFileInfo::exists(path)) continue;
+            QProcess::startDetached(QStringLiteral("gdbus"), {QStringLiteral("call"), QStringLiteral("--session"), QStringLiteral("-d"), QStringLiteral("org.gnome.NautilusPreviewer"),
+                QStringLiteral("-o"), QStringLiteral("/org/gnome/NautilusPreviewer"), QStringLiteral("-m"), QStringLiteral("org.gnome.NautilusPreviewer2.ShowFile"),
+                QString::fromLatin1(QUrl::fromLocalFile(path).toEncoded()), QString(), QStringLiteral("true"), QString()});
+            QTimer::singleShot(0, this, [this] { request(None); });
+            return true;
+        }
+        return false;
+    }
     DeskKeyboard(QWindow *w, QWidget *d) : QObject(w), win(w), desk(d) {
         connect(qApp, &QApplication::focusChanged, this, &DeskKeyboard::later);
     }

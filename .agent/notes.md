@@ -90,3 +90,7 @@
 - Hyprland с `scale = "auto"` даёт экрану 14" Full HD масштаб 1.5 (1280×720 точек). `hypr/panel.lua` читает EDID встроенного экрана и ставит 1.2; настройки пользователя грузятся позже и важнее.
 - Окно установщика не должно расти само (`noexpand`): на «Summary» оно вырастало за край экрана вместе с кнопками.
 - Размер окон панели: `density: dense` и `fontScale: 0.9` в `settings.json` уменьшают центр управления; у часов, питания и уведомлений ширина жёстко задана в оболочке, её меняют `Binding` в `calistoStats`, `calistoBattery`, `calistoBell`. Чтобы сама панель не сжалась, у неё свои `widgetPadding: 8` и `fontScale: 1.1`.
+- Диски: `calisto-drives` (Gio.VolumeMonitor) пишет `$XDG_RUNTIME_DIR/calisto-drives.json` для виджета `calistoDrives` и ярлыки `calisto-drive-*.desktop` на стол. `metadata::trust` надо ставить до смены прав: стол перечитывает файл только по событию, иначе рисует знак «не проверен». Окно автозапуска pcmanfm-qt (`AutoRun`) открывало диски мимо Nautilus, оно выключено.
+- Пробел: в Nautilus это `sushi`, на столе его зовёт `calisto-qt-style` через D-Bus и отдаёт клавиатуру, иначе Esc уходит столу.
+- Занятая память: всего минус доступно, как в btop. `DgopService.usedMemoryKB` меньше: не считает общую память.
+- pcmanfm-qt сам стирает место домашней папки из `desktop-items-*.conf`, поэтому `calisto-desktop` дописывает его при каждом входе.

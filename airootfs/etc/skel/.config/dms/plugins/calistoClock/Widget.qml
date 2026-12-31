@@ -27,7 +27,7 @@ Item {
     property int temp: 0
     function sample() {
         cpu = Math.round(DgopService.cpuUsage / 5) * 5;
-        ram = Math.round(DgopService.memoryUsage);
+        ram = DgopService.totalMemoryKB > 0 ? Math.round(100 - DgopService.availableMemoryMB * 102400 / DgopService.totalMemoryKB) : 0;
         temp = Math.round(DgopService.cpuTemperature / 2) * 2;
     }
     Timer { interval: root.ram > 0 ? 12000 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }

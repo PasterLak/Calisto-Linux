@@ -1,0 +1,12 @@
+{
+  "id": "calistoDrives",
+  "name": "Calisto Drives",
+  "description": "Connected drives: open and eject, visible only when there are any",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "usb",
+  "permissions": ["settings_read"]
+}

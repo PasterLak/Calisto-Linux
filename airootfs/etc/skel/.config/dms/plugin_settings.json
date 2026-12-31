@@ -41,6 +41,9 @@
   "calistoStats": {
     "enabled": true
   },
+  "calistoDrives": {
+    "enabled": true
+  },
   "calistoTrash": {
     "enabled": true
   },

@@ -22,6 +22,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 |---|---|
 | Super+F1 | Liste aller Tastenkürzel |
 | Super+Enter | Terminal; ist ein Ordner offen, startet es dort |
+| Leertaste auf einer Datei | Vorschau wie am Mac, auf dem Schreibtisch und in „Dateien“. Noch einmal schließt sie |
 | Super (allein) oder Super+D | Programme und Suche |
 | Super+R | Schnellsuche: Programme, Dateien, Befehle |
 | Super+E, Super+B | Dateien, Browser |
@@ -69,7 +70,7 @@ Alte Touchpads (zum Beispiel ThinkPad X220) erkennen vielleicht nur zwei Finger.
 
 ## Der Schreibtisch
 
-- **Panel links:** Programme, drei Arbeitsflächen, angeheftete und offene Programme, Downloads, Papierkorb.
+- **Panel links:** Programme, drei Arbeitsflächen, angeheftete und offene Programme, Downloads, angeschlossene Laufwerke (Klick: öffnen oder auswerfen), Papierkorb. Laufwerke erscheinen auch auf dem Schreibtisch.
 - **Panel Mitte:** Prozessortemperatur, belegter Speicher in Gigabyte, Uhr, Musik.
 - **Panel rechts:** Tray, Zwischenablage, Koffein (Tasse), Tastatur, Ton, Netzwerk und Schnelleinstellungen, Akku, Benachrichtigungen, Updates, Einstellungen (Zahnrad), Ausschalten (rot).
 - **Zahnrad:** Ein Klick öffnet die Calisto-Einstellungen, ein Rechtsklick alle Einstellungen der Oberfläche.

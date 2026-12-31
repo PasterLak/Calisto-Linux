@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+import fcntl, hashlib, json, os, pathlib, subprocess, sys
+from gi.repository import Gio, GLib
+
+RUN = pathlib.Path(os.environ["XDG_RUNTIME_DIR"])
+LANG = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en")[:2]
+TEXT = {
+    "de": ("„{}“ kann jetzt entfernt werden", "„{}“ konnte nicht ausgeworfen werden", "„{}“ konnte nicht geöffnet werden"),
+    "ru": ("«{}» можно вынимать", "Не удалось извлечь «{}»", "Не удалось открыть «{}»"),
+}.get(LANG, ("“{}” can be removed now", "Could not eject “{}”", "Could not open “{}”"))
+monitor = Gio.VolumeMonitor.get()
+
+
+def say(text, body=""):
+    subprocess.run(["notify-send", "-a", "Calisto", "-i", "drive-removable-media", text, body])
+
+
+def key(x):
+    return hashlib.sha1(x.encode()).hexdigest()[:10]
+
+
+def drives():
+    found = {}
+    for v in monitor.get_volumes():
+        m, d = v.get_mount(), v.get_drive()
+        if m or d is None or d.is_removable():
+            found[key(v.get_identifier("unix-device") or v.get_uuid() or v.get_name())] = (v, m)
+    for m in monitor.get_mounts():
+        if m.get_volume() is None and not m.is_shadowed() and m.can_unmount():
+            found[key(m.get_root().get_uri())] = (None, m)
+    return found
+
+
+def describe(k, v, m):
+    x = m or v
+    d, path, size = x.get_drive(), m.get_root().get_path() if m else None, 0
+    if path:
+        try: s = os.statvfs(path); size = s.f_blocks * s.f_frsize
+        except OSError: pass
+    names = x.get_icon().get_names() if isinstance(x.get_icon(), Gio.ThemedIcon) else []
+    return {"id": k, "name": x.get_name(), "icon": names[0] if names else "drive-removable-media",
+            "size": GLib.format_size(size) if size else "", "removable": bool(d and d.is_removable()), "mounted": m is not None}
+
+
+def publish():
+    items = [describe(k, *x) for k, x in drives().items()]
+    (RUN / "calisto-drives.json").write_text(json.dumps(items, ensure_ascii=False))
+    desk = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+    if not desk or not os.path.isdir(desk) or os.path.realpath(desk) == os.path.realpath(pathlib.Path.home()): return
+    want = {}
+    for i in items:
+        f = GLib.KeyFile()
+        for a, b in (("Type", "Application"), ("Name", i["name"]), ("Icon", i["icon"]), ("Exec", "calisto-drives open " + i["id"])):
+            f.set_string("Desktop Entry", a, b)
+        want[f"calisto-drive-{i['id']}.desktop"] = f.to_data()[0]
+    for p in pathlib.Path(desk).glob("calisto-drive-*.desktop"):
+        if p.name not in want: p.unlink(missing_ok=True)
+    for n, text in want.items():
+        p = pathlib.Path(desk) / n
+        if p.exists() and p.read_text() == text: continue
+        p.write_text(text); p.chmod(0o644)
+        try: Gio.File.new_for_path(str(p)).set_attribute_string("metadata::trust", "true", 0, None)
+        except GLib.Error: pass
+        GLib.timeout_add(500, lambda q=p: q.exists() and q.chmod(0o755) and False)
+
+
+def watch():
+    lock = open(RUN / "calisto-drives.lock", "w")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: return
+    timer = 0
+
+    def fire():
+        nonlocal timer
+        timer = 0
+        publish()
+        return False
+
+    def changed(*_):
+        nonlocal timer
+        if timer: GLib.source_remove(timer)
+        timer = GLib.timeout_add(300, fire)
+
+    for s in ("volume-added", "volume-removed", "volume-changed", "mount-added", "mount-removed", "mount-changed", "drive-disconnected"):
+        monitor.connect(s, changed)
+    publish()
+    GLib.MainLoop().run()
+
+
+def act(what, k):
+    v, m = drives().get(k, (None, None))
+    if not (v or m): return 1
+    name, loop, code = (m or v).get_name(), GLib.MainLoop(), 0
+
+    def finish(call, res, ok=None, bad=""):
+        nonlocal code
+        try:
+            call(res)
+            if ok: ok()
+        except GLib.Error as e:
+            code = 1
+            if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.FAILED_HANDLED): say(bad.format(name), e.message)
+        loop.quit()
+
+    def show():
+        Gio.AppInfo.launch_default_for_uri((m or v.get_mount()).get_root().get_uri(), None)
+
+    if what == "open":
+        if m: show(); return 0
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gtk
+        Gtk.init()
+        v.mount(0, Gtk.MountOperation(), None, lambda s, r: finish(s.mount_finish, r, show, TEXT[2]))
+    else:
+        d = (m or v).get_drive()
+        done, op = (lambda: say(TEXT[0].format(name))), Gio.MountOperation()
+        if d and d.is_removable() and d.can_eject(): d.eject_with_operation(0, op, None, lambda s, r: finish(s.eject_with_operation_finish, r, done, TEXT[1]))
+        elif d and d.is_removable() and d.can_stop(): d.stop(0, op, None, lambda s, r: finish(s.stop_finish, r, done, TEXT[1]))
+        elif m: m.unmount_with_operation(0, op, None, lambda s, r: finish(s.unmount_with_operation_finish, r, None, TEXT[1]))
+        else: return 1
+    loop.run()
+    return code
+
+
+if len(sys.argv) == 3 and sys.argv[1] in ("open", "eject"): sys.exit(act(*sys.argv[1:]))
+watch()

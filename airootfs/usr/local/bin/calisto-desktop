@@ -6,10 +6,9 @@ mkdir -p "$state"
 # «Показать в папке» должен отвечать Nautilus: занимаем имя раньше, чем это сделает pcmanfm-qt
 gdbus call --session --timeout 5 -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.StartServiceByName org.freedesktop.FileManager1 0 >/dev/null 2>&1
 # Значки идут по времени создания, новые в конце. Домашнюю папку стол при каждом запуске создаёт заново, поэтому закрепляем её первой.
-# Только если файла с местами ещё нет: дальше его ведёт сам стол
 for m in $(hyprctl monitors -j | jq -r '.[].name'); do
   f=~/.config/pcmanfm-qt/default/desktop-items-$m.conf
-  [[ -e $f ]] || printf '[user-home.desktop]\npos=@Point(12 60)\n' > "$f"
+  grep -qs '^\[user-home.desktop\]' "$f" || printf '[user-home.desktop]\npos=@Point(12 60)\n' >> "$f"
 done
 desk() { pcmanfm-qt --desktop --profile default & }
 owned() { gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.NameHasOwner org.pcmanfm.PCManFM 2>/dev/null | grep -q true; }

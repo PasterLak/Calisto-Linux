@@ -57,6 +57,11 @@
           "overflowPriority": -1
         },
         {
+          "id": "calistoDrives",
+          "enabled": true,
+          "overflowMode": "bar"
+        },
+        {
           "id": "calistoTrash",
           "enabled": true,
           "overflowMode": "bar"
