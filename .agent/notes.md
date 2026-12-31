@@ -84,3 +84,4 @@
 - Отпечаток проверяется без датчика: в юнит fprintd добавить `FP_VIRTUAL_DEVICE=/run/x.sock`, снять `ProtectSystem`, `RestrictAddressFamilies`, `PrivateUsers`; в сокет писать `SCAN имя`. Окно запускать из сеанса (`hyprctl dispatch exec`), снаружи polkit отказывает.
 - Правый щелчок по столу не должен переводить слой в Exclusive: смена через 80 мс закрывала только что открытое меню.
 - `calisto-view`: GTK держит копию показанной текстуры в памяти видеокарты, пока жив объект текстуры. Поэтому в кэше лежат кадры glycin, а текстура создаётся при показе.
+- Обновления лежат в ветке `packages` (один коммит, перезаписывается `tools/publish.sh`), pacman берёт их через raw.githubusercontent.com, кэш там до 5 минут. Адрес прописан в `airootfs/etc/pacman.conf` образа.
