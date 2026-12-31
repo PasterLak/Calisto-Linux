@@ -16,6 +16,7 @@ PluginComponent {
     property int chosen: -1
     property var cells: []
     property var target: null
+    property string wanted: ""
     readonly property int pace: Math.min(260, Theme.mediumDuration)
     readonly property string none: ({ "de": "Keine offenen Fenster", "ru": "Нет открытых окон" })[Qt.locale().name.substring(0, 2)] ?? "No open windows"
 
@@ -26,6 +27,8 @@ PluginComponent {
         const name = Hyprland.focusedMonitor?.name;
         target = Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0];
         chosen = -1;
+        wanted = "";
+        raise.stop();
         Hyprland.refreshToplevels();
         ready.restart();
     }
@@ -38,8 +41,7 @@ PluginComponent {
     }
 
     function pick(cell) {
-        const w = `address:0x${cell.top.address}`;
-        Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.focus({ window = "${w}" })'; hyprctl dispatch 'hl.dsp.window.bring_to_top()'`]);
+        wanted = cell.top.address;
         hide();
     }
 
@@ -99,6 +101,17 @@ PluginComponent {
         onTriggered: {
             root.active = false;
             root.cells = [];
+            if (root.wanted)
+                raise.restart();
+        }
+    }
+    Timer {
+        id: raise
+        interval: 60
+        onTriggered: {
+            const w = `address:0x${root.wanted}`;
+            root.wanted = "";
+            Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.focus({ window = "${w}" })'; hyprctl dispatch 'hl.dsp.window.alter_zorder({ mode = "top", window = "${w}" })'`]);
         }
     }
 
