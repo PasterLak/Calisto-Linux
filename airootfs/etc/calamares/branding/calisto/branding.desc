@@ -14,8 +14,8 @@ strings:
   supportUrl: "https://wiki.archlinux.org/"
 sidebar: qml
 navigation: widget
-windowExpanding: normal
-windowSize: 1120px,720px
+windowExpanding: noexpand
+windowSize: 1040px,620px
 windowPlacement: center
 images:
   productIcon: "logo.png"

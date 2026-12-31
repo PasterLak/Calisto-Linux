@@ -258,4 +258,11 @@ function M.next_window()
 	hl.dispatch(hl.dsp.window.bring_to_top())
 end
 
+function M.apps(show)
+	local open = false
+	for _, w in ipairs(hl.get_windows()) do open = open or w.class == "org.calisto.apps" end
+	if open ~= show then hl.exec_cmd("calisto-apps") end
+	if not show then hl.exec_cmd("dms ipc call hypr closeOverview") end
+end
+
 return M

@@ -34,6 +34,10 @@ Rectangle {
                 readonly property bool done: index < ViewManager.currentStepIndex
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
+                MouseArea {
+                    anchors.fill: parent; enabled: step.done && ViewManager.backEnabled; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: { const to = index; for (let i = 0; i < 20 && ViewManager.currentStepIndex > to && ViewManager.backEnabled; i++) ViewManager.back() }
+                }
                 Rectangle { visible: index > 0; x: 11; y: 0; width: 2; height: 10; color: step.now || step.done ? Qt.alpha(bar.accent, 0.6) : Qt.alpha(bar.ink, 0.12) }
                 Rectangle { visible: index < 7; x: 11; y: 34; width: 2; height: 10; color: step.done ? Qt.alpha(bar.accent, 0.6) : Qt.alpha(bar.ink, 0.12) }
                 Rectangle {

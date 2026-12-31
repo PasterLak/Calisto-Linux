@@ -47,7 +47,8 @@ if c == "start":
          "-chardev", f"socket,path={GA},server=on,wait=off,id=ga", "-device", "virtserialport,chardev=ga,name=org.qemu.guest_agent.0",
          "-drive", f"file={D}/disk.qcow2,if=virtio,discard=unmap", "-serial", f"file:{D}/serial.log"]
     if not bios: q += ["-machine", "q35", "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,file={D}/vars.fd"]
-    if iso: q += ["-drive", f"file={iso[0]},if=none,id=cd,media=cdrom,readonly=on", "-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd,bootindex=0"]
+    if iso and os.environ.get("USB"): q += ["-device", "qemu-xhci", "-drive", f"file={iso[0]},if=none,id=cd,format=raw,readonly=on", "-device", "usb-storage,drive=cd,bootindex=0"]
+    elif iso: q += ["-drive", f"file={iso[0]},if=none,id=cd,media=cdrom,readonly=on", "-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd,bootindex=0"]
     subprocess.run(q, check=True); print("started")
 elif c == "stop": qmp({"execute": "quit"})
 elif c == "shot":

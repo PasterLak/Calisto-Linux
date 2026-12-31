@@ -61,7 +61,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | tap, tap with two fingers | click, right click |
 | two fingers | scroll; in Firefox left and right go back and forward; pinch zooms |
 | three or four fingers sideways | next workspace |
-| three or four fingers up, down | overview of all windows, close it |
+| three or four fingers up, down | programs, close them |
 | pinch with four fingers | programs |
 | spread four fingers | show the desktop, again to bring the windows back |
 

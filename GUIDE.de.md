@@ -61,7 +61,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | tippen, mit zwei Fingern tippen | Klick, Rechtsklick |
 | zwei Finger | scrollen; in Firefox links und rechts: zurück und vor; auf- und zuziehen: Zoom |
 | drei oder vier Finger zur Seite | nächste Arbeitsfläche |
-| drei oder vier Finger hoch, runter | Übersicht aller Fenster, Übersicht schließen |
+| drei oder vier Finger hoch, runter | Programme, Programme schließen |
 | vier Finger zusammenziehen | Programme |
 | vier Finger spreizen | Schreibtisch zeigen, noch einmal holt die Fenster zurück |
 
