@@ -113,7 +113,7 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 | `calisto-rollback [номер]` | делает снимок основной системой |
 | `calisto-plugins` | пересобирает кнопки окон под новую версию Hyprland |
 | `calisto-wallpaper random` | случайные обои |
-| `calisto-welcome` | настройки Calisto |
+| `calisto-settings` | настройки Calisto |
 | `calisto-edit файл` | редактор текста и кода |
 | `calisto-view файл` | просмотр фото |
 | `calisto-tasks` | диспетчер задач |
@@ -207,7 +207,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 - **Графика от аккумулятора:** `--battery same|full|light|off`. Включается сама, когда вынут кабель, а у розетки возвращается прежняя (следит `calisto-power`).
 - **Обводка окон:** `--border thin|color|off`.
 - **Цвет акцента и папок отдельно:** `--accent auto|purple|blue|teal|green|yellow|orange|red|pink|grey`, `--folders auto|grey|steel|blue|purple|teal|green|orange|pink`.
-- **Фото профиля:** `Calisto Settings`, пункт «Фото профиля»: 16 готовых картинок или своя.
+- **Фото профиля:** настройки оболочки (Super+запятая), значок человека в строке поиска, карандаш: 16 готовых картинок или своя.
 - **Размер панели:** `--size small|normal|large|huge`.
 - **Отступ над панелью и под ней:** `--gap none|small|normal|large`.
 - **Значки панели:** `--icons color|accent|mono` (разные цвета, цвет акцента, одноцветные). Выключение всегда красное.

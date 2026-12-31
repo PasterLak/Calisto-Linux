@@ -3,6 +3,6 @@ Type=Application
 Name=Calisto Settings
 Name[de]=Calisto-Einstellungen
 Name[ru]=Настройки Calisto
-Exec=calisto-welcome
+Exec=calisto-settings
 Icon=preferences-system
 Categories=System;Settings;

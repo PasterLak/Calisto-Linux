@@ -1,0 +1,2 @@
+#!/bin/sh
+busctl --user --auto-start=no --timeout=10 call org.calisto.welcome /org/calisto/welcome org.gtk.Application Activate 'a{sv}' 0 >/dev/null 2>&1 || exec calisto-welcome

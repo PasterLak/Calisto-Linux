@@ -53,7 +53,7 @@ class App(Adw.Application):
 
         g = Adw.PreferencesGroup(title=t["mouse"]); page.add(g)
         self.switch(g, t["single"], "input-mouse-symbolic", read("SingleClick") == "true", lambda r, _: self.set("SingleClick", "true" if r.get_active() else "false"))
-        for name, icon, cmd in (("more", "preferences-desktop-appearance-symbolic", ["calisto-welcome"]), ("display", "video-display-symbolic", ["dms", "ipc", "call", "settings", "openWith", "displays"])):
+        for name, icon, cmd in (("more", "preferences-desktop-appearance-symbolic", ["calisto-settings"]), ("display", "video-display-symbolic", ["dms", "ipc", "call", "settings", "openWith", "displays"])):
             r = Adw.ActionRow(title=t[name], activatable=True); r.add_prefix(Gtk.Image.new_from_icon_name(icon)); r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic")); r.connect("activated", lambda _, c=cmd: run(*c)); g.add(r)
         w.present()
 

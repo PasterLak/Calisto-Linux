@@ -17,5 +17,6 @@ calisto-apps --gapplication-service &
 calisto-power &
 dms run &
 if [[ ! -f ~/.config/calisto/first-done ]]; then { sleep 4; calisto-welcome --first; } &
-elif [[ ! -f ~/.config/calisto/welcome-done ]]; then { sleep 4; calisto-welcome; } & fi
+elif [[ ! -f ~/.config/calisto/welcome-done ]]; then { sleep 6; calisto-settings; } & fi
+if (( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) > 2500000 )); then { [[ -f ~/.config/calisto/welcome-done ]] && sleep 8; calisto-welcome --gapplication-service; } & fi
 wait
