@@ -8,6 +8,7 @@
 #include <QProcess>
 #include <QProxyStyle>
 #include <QStandardPaths>
+#include <QMouseEvent>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
 #include <QStylePlugin>
@@ -37,6 +38,7 @@ public:
         case QEvent::MouseButtonPress:
             inside = true;
             if (state != None) break;
+            if (static_cast<QMouseEvent *>(e)->button() == Qt::RightButton) { request(OnDemand); break; }
             request(Exclusive);
             QTimer::singleShot(80, this, [this] { if (state == Exclusive) request(OnDemand); });
             break;

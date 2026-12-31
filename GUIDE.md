@@ -119,6 +119,9 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 | `calisto-view файл` | просмотр фото |
 | `calisto-tasks` | диспетчер задач |
 | `calisto-record` | запись экрана: начать, закончить |
+| `calisto-record --encoder` | чем пишется видео: видеокартой (`vaapi`, `nvenc`) или процессором (`x264`) |
+| `calisto-guide` | это руководство на языке системы, с поиском |
+| `calisto-keys` | список клавиш на языке системы |
 | `calisto-power` | следит за питанием и включает графику для аккумулятора (работает сам) |
 
 ## Программы
@@ -156,8 +159,8 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 - **Процессор:** обновления микрокода AMD и Intel.
 - **Wi-Fi, Bluetooth, звук:** полный `linux-firmware`, `sof-firmware`, PipeWire.
 - **Виртуалки:** VMware, VirtualBox, QEMU.
-- **Ноутбук:** профили питания, яркость, обновление прошивок (`fwupdmgr update`), отпечаток пальца (`fprintd-enroll`).
-- **Память:** сжатый zram до 8 ГБ, `vm.swappiness=150` под него, `systemd-oomd` против зависаний.
+- **Ноутбук:** профили питания, яркость, обновление прошивок (`fwupdmgr update`), отпечаток пальца: если датчик есть, в `Calisto Settings` появляется пункт «Отпечаток пальца». Он снимает блокировку экрана, при входе нужен пароль. Предел заряда батареи: пункт «Беречь аккумулятор».
+- **Память:** сжатый zram до 8 ГБ, `vm.swappiness=150` под него, `earlyoom` закрывает самую большую программу раньше, чем компьютер зависнет.
 - **Игры и тяжёлые программы:** `vm.max_map_count=1048576`.
 - **NVIDIA:** включён KMS и сохранение видеопамяти при сне (`/etc/modprobe.d/calisto-nvidia.conf`).
 - **SSD:** еженедельный TRIM, сжатие Btrfs, `noatime`.
@@ -170,7 +173,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 |---|---|
 | Нет кнопок на окнах после обновления | `calisto-plugins`, затем войти заново. Если версия слишком новая, подождать пару дней |
 | Ошибка в конфиге Hyprland | проверь свой `user.lua`, затем `hyprctl reload` |
-| Пропала панель | Super+Enter, потом `dms restart` |
+| Пропала панель | вернётся сама за несколько секунд. Если нет: Super+Enter, потом `dms restart` |
 | Вернуть настройки Calisto | образцы лежат в `/etc/skel/.config`, прежние твои в `~/.local/state/calisto/backup` |
 | Файлы `.pacnew` после обновления | `sudo pacdiff` |
 
@@ -201,7 +204,8 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 
 ## Темы и меню программ
 
-- **Темы:** Calisto (сдержанная, по умолчанию), Catppuccin Mocha, Tokyo Night, Nord, Gruvbox, Rosé Pine, Everforest, Dracula, Kanagawa, Aurora, Sunset, Graphite и `auto` (цвета из обоев). Меняются в `Calisto Settings`, пункт «Внешний вид» (там же всё остальное про стиль), или командой `calisto-theme nord`. Одна тема красит всё: панель, окна, терминал, иконки, обои. Открытые программы GTK берут новые цвета после перезапуска.
+- **Темы:** Calisto (сдержанная, по умолчанию), Catppuccin Mocha, Tokyo Night, Nord, Gruvbox, Rosé Pine, Everforest, Dracula, Kanagawa, Aurora, Sunset, Graphite, светлые Calisto (`calisto-light`) и Catppuccin Latte (`latte`), и `auto` (цвета из обоев). Меняются в `Calisto Settings`, пункт «Внешний вид» (там же всё остальное про стиль), или командой `calisto-theme nord`. Одна тема красит всё: панель, окна, терминал, иконки, обои. Открытые программы GTK берут новые цвета после перезапуска.
+- **Светлая тема** меняет сразу панель, окна, терминал и обои. Экран входа всегда тёмный.
 - **Цвета:** приглушённые или яркие, `--colors muted|vivid`.
 - **Прозрачность:** там же, или `calisto-theme --glass strong|soft|off`.
 - **Графика:** `--effects full|light|off`, в окне Calisto это «Высокая», «Средняя», «Низкая». Низкая: без размытия, теней, прозрачности и анимаций.

@@ -47,7 +47,7 @@ hl.config({
 		rounding = T.rounding,
 		active_opacity = 1.0,
 		inactive_opacity = full and 0.94 or 1.0,
-		shadow = { enabled = full, range = 40, render_power = 3, offset = "0 10", color = "rgba(00000088)" },
+		shadow = { enabled = full, range = 40, render_power = 3, offset = "0 10", color = T.light and "rgba(00000038)" or "rgba(00000088)" },
 		-- много проходов при малом размере: гладко, без полос и квадратов; шум прячет ступеньки цвета
 		blur = { enabled = fx, size = 5, passes = full and 4 or 2, vibrancy = 0.32, vibrancy_darkness = 0.2, noise = 0.018, contrast = 1.08, brightness = 0.82, popups = true, xray = true },
 	},

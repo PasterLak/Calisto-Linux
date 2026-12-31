@@ -1,6 +1,6 @@
 # Стиль Qt: закруглённые меню (в том числе по правой кнопке на столе)
 pkgname=calisto-qt-style
-pkgver=1.1
+pkgver=1.2
 pkgrel=1
 pkgdesc="Qt style with rounded glass menus for Calisto"
 arch=(x86_64)

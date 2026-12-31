@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """calisto-theme [ТЕМА|auto] [--colors muted|vivid] [--accent auto|ЦВЕТ] [--folders auto|ЦВЕТ] [--icons color|accent|mono] [--size small|normal|large|huge] [--gap none|small|normal|large] [--glass strong|soft|off] [--shape round|soft|square] [--bar islands|glass|solid] [--clock on|off] [--border color|thin|off] [--effects full|light|off] [--battery same|full|light|off] [--power ac|battery] [--files] [--list]
 Одна палитра для всего: оболочка, окна, GTK, Qt, терминал, иконки, обои. auto: цвета из обоев. --effects: графика (высокая, средняя, низкая). --battery: какую графику включать от аккумулятора; --power зовёт calisto-power. --files: только записать файлы (для /etc/skel)."""
-import colorsys, json, os, pathlib, re, subprocess, sys
+import colorsys, json, os, pathlib, re, subprocess, sys, time
 #        name: (title, base, mantle, crust, surface0, surface1, overlay, text, subtext, accent, accent2, red, green, yellow, peach, teal, pink, icons, wallpaper)
 KEYS = "title base mantle crust surface0 surface1 overlay text subtext accent accent2 red green yellow peach teal pink icons wall".split()
 THEMES = {
@@ -17,7 +17,10 @@ THEMES = {
  "aurora": ("Aurora", "0f1720", "0b1219", "070c11", "1a2733", "283a4a", "5f7a8c", "e2f1f5", "b9d0d8", "4fe3c1", "5aa9ff", "ff6b81", "5ff0a0", "ffd479", "ff9f6b", "4fe3c1", "b58cff", "Teal-Catppuccin", 3),
  "sunset": ("Sunset", "1f141b", "190f16", "120a0f", "332029", "4a2f3a", "87616f", "fbe6e0", "dcc0bb", "ff8a6b", "f25c8a", "ff5d6c", "a8d672", "ffc66b", "ff9e5e", "7fd1c7", "f25c8a", "Orange-Catppuccin", 5),
  "graphite": ("Graphite", "1a1a1d", "151517", "0f0f11", "2a2a2e", "3a3a40", "77777f", "ececf0", "c4c4cc", "e4e4ea", "9a9aa8", "ff6b6b", "8fd694", "f0d080", "f0a870", "8cc8d8", "c8a8e0", "Grey-Nord", 10),
+ "calisto-light": ("Calisto (light)", "f1eff7", "f6f5fa", "fcfbfe", "e6e3ef", "d4d0e2", "8a869c", "2b2938", "55516a", "6b5fa8", "47689a", "b3475f", "3f7d4a", "8f6a14", "b0602e", "2f7d7c", "a04f8e", "Grey-Nord", 19),
+ "latte": ("Catppuccin Latte (light)", "eff1f5", "f4f5f8", "fbfbfd", "dce0e8", "ccd0da", "8c8fa1", "4c4f69", "5c5f77", "8839ef", "1e66f5", "d20f39", "40a02b", "df8e1d", "fe640b", "179299", "ea76cb", "Purple-Catppuccin", 20),
 }
+LIGHT = ("calisto-light", "latte")
 # Свой цвет акцента: основной и второй для градиентов. Папки: какие наборы значков есть в calisto-icons
 ACCENT = {"purple": ("b69df0", "8fa8f5"), "blue": ("7aa8f7", "6fcbe8"), "teal": ("5fd0c0", "6fb4f0"), "green": ("94d08a", "5fc9b0"), "yellow": ("ecc76f", "f0a070"), "orange": ("f59d62", "ee7f8a"), "red": ("ee7a86", "f0a06a"), "pink": ("f09ac8", "b79cf2"), "grey": ("b4b8c8", "8e93a8")}
 FOLDERS = {"grey": "Grey-Nord", "steel": "Nord", "blue": "Catppuccin", "purple": "Purple-Catppuccin", "teal": "Teal-Catppuccin", "green": "Green-Everforest", "orange": "Orange-Catppuccin", "pink": "Pink-Catppuccin"}
@@ -42,6 +45,7 @@ def from_wallpaper():
             pr, g("tertiary"), "f2788f", "9ed99a", "f0cf85", "f2ab7c", g("secondary"), g("tertiary"), icon, 0)
 #        gtk, sidebar, kitty, popup, bar, titlebar
 GLASS = {"strong": (.56, .24, .56, .70, .46, "8f"), "soft": (.80, .45, .80, .86, .70, "cc"), "off": (1, 1, 1, 1, 1, "ff")}
+GLASS_LIGHT = {"strong": (.72, .40, .80, .84, .60, "a6"), "soft": (.88, .60, .90, .92, .80, "dd"), "off": GLASS["off"]}
 cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config"); own = cfg / "calisto"
 
 def current():
@@ -71,21 +75,27 @@ def vivid(c):           # мелким значкам и коду нужен ц�
     h, l, s = colorsys.rgb_to_hls(*(int(c[i:i+2], 16) / 255 for i in (0, 2, 4)))
     return "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(h, max(l, .70), min(.88, s * 2.1) if s > .12 else s))
 
+def deep(c, k=1.0):
+    h, l, s = colorsys.rgb_to_hls(*(int(c[i:i+2], 16) / 255 for i in (0, 2, 4)))
+    return "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(h, min(l, .42), min(.80, s * k)))
+
 def files(st):
+    light = st["theme"] in LIGHT; turned = bool(st.get("light")) != light; st["light"] = light; panes = GLASS_LIGHT if light else GLASS; strong = (lambda c: deep(c, 1.25)) if light else vivid
     fx = EFFECTS[st["effects"]]; glass, r = st["glass"] if fx else "off", SHAPE[st["shape"]]
     bw = BORDER[st["border"]]
-    p = dict(zip(KEYS, from_wallpaper() if st["theme"] == "auto" else THEMES[st["theme"]])); gtk, side, term, popup, bar, title = GLASS[glass]
+    p = dict(zip(KEYS, from_wallpaper() if st["theme"] == "auto" else THEMES[st["theme"]])); gtk, side, term, popup, bar, title = panes[glass]
     rgb = lambda c: " ".join(str(int(c[i:i+2], 16)) for i in (0, 2, 4))
     a = lambda c, al: f"rgb({rgb(c)} / {al})"
-    if st["theme"] != "calisto" and st["colors"] == "muted": p.update({k: mute(p[k]) for k in ("accent", "accent2", "red", "green", "yellow", "peach", "teal", "pink")})
+    if st["theme"] not in ("calisto", "calisto-light") and st["colors"] == "muted": p.update({k: mute(p[k]) for k in ("accent", "accent2", "red", "green", "yellow", "peach", "teal", "pink")})
     if st["accent"] != "auto":
         p["accent"], p["accent2"] = ACCENT[st["accent"]]
         if st["colors"] == "muted": p.update(accent=mute(p["accent"], .7), accent2=mute(p["accent2"], .7))
-    icons = f"Colloid-{FOLDERS.get(st['folders'], p['icons'])}-Dark"
+        if light: p.update(accent=deep(p["accent"]), accent2=deep(p["accent2"]))
+    icons = f"Colloid-{FOLDERS.get(st['folders'], p['icons'])}-{'Light' if light else 'Dark'}"
     # значки панели: каждый своего цвета, все цвета акцента или все цвета текста. Выключение красное всегда
     tones = {"red": "red", "peach": "peach", "yellow": "yellow", "green": "green", "teal": "teal", "blue": "accent2", "pink": "pink", "accent": "accent"}
-    tone = lambda c: vivid(p[c]) if st["icons"] == "color" else p["accent"] if st["icons"] == "accent" else p["text"]
-    write(own / "panel.json", json.dumps({**{k: "#" + tone(c) for k, c in tones.items()}, "red": "#" + vivid(p["red"]), "muted": "#" + p["subtext"]}) + "\n")
+    tone = lambda c: strong(p[c]) if st["icons"] == "color" else p["accent"] if st["icons"] == "accent" else p["text"]
+    write(own / "panel.json", json.dumps({**{k: "#" + tone(c) for k, c in tones.items()}, "red": "#" + strong(p["red"]), "muted": "#" + p["subtext"]}) + "\n")
     write(own / "theme.json", json.dumps(st) + "\n")
     # оболочка
     t = {"name": p["title"], "primary": p["accent"], "primaryText": p["crust"], "primaryContainer": p["surface1"], "secondary": p["accent2"], "surface": p["mantle"], "surfaceText": p["text"],
@@ -115,7 +125,7 @@ def files(st):
              "sidebar_bg_color": p["crust"], "sidebar_fg_color": p["text"], "sidebar_backdrop_color": p["crust"], "secondary_sidebar_bg_color": p["crust"], "card_bg_color": p["surface0"], "card_fg_color": p["text"],
              "dialog_bg_color": p["base"], "dialog_fg_color": p["text"], "popover_bg_color": p["surface0"], "popover_fg_color": p["text"], "accent_bg_color": p["accent"], "accent_fg_color": p["crust"], "accent_color": p["accent"],
              "destructive_bg_color": p["red"], "destructive_fg_color": p["crust"], "success_bg_color": p["green"], "warning_bg_color": p["yellow"], "error_bg_color": p["red"]}
-    full = {k: "#" + v for k, v in solid.items()}; clear = dict(full); gtk, side = GLASS[st["glass"]][:2]
+    full = {k: "#" + v for k, v in solid.items()}; clear = dict(full); gtk, side = panes[st["glass"]][:2]
     if st["glass"] != "off":
         clear.update(window_bg_color=a(p["crust"], gtk), view_bg_color=a(p["crust"], side), headerbar_bg_color=a(p["base"], 0), headerbar_backdrop_color=a(p["base"], 0),
                      sidebar_bg_color=a(p["crust"], side), sidebar_backdrop_color=a(p["crust"], side), secondary_sidebar_bg_color=a(p["crust"], side), card_bg_color=a(p["text"], .07))
@@ -127,13 +137,16 @@ def files(st):
     write(cfg / "gtk-4.0/colors.css", note + root(now)
           + f"  --calisto-red: #{p['red']}; --calisto-green: #{p['green']}; --calisto-yellow: #{p['yellow']};\n}}\n" + "".join(f"@define-color {k} {v};\n" for k, v in now.items()))
     write(cfg / "gtk-3.0/gtk.css", "/* Пишет calisto-theme */\n" + "".join(f"@define-color {k} #{v};\n" for k, v in solid.items()))
+    ini = cfg / "gtk-3.0/settings.ini"; gtk3 = "adw-gtk3" if light else "adw-gtk3-dark"
+    if light and not ini.exists(): write(ini, "[Settings]\ngtk-theme-name=\ngtk-application-prefer-dark-theme=\n")
+    edit(ini, (r"^gtk-theme-name=.*", f"gtk-theme-name={gtk3}"), (r"^gtk-application-prefer-dark-theme=.*", f"gtk-application-prefer-dark-theme={int(not light)}"), (r"^gtk-icon-theme-name=.*", f"gtk-icon-theme-name={icons}"))
     # терминал
     pal = [p["surface1"], p["red"], p["green"], p["yellow"], p["accent2"], p["accent"], p["teal"], p["subtext"]]
     write(cfg / "kitty/theme.conf", f"# Пишет calisto-theme\nbackground_opacity {term}\ncursor_trail {3 if fx == 2 else 0}\nforeground #{p['text']}\nbackground #{p['crust']}\nselection_foreground #{p['crust']}\nselection_background #{p['accent']}\ncursor #{p['accent']}\nurl_color #{p['teal']}\n"
           f"active_tab_foreground #{p['crust']}\nactive_tab_background #{p['accent']}\ninactive_tab_foreground #{p['text']}\ninactive_tab_background #{p['mantle']}\n" + "".join(f"color{i} #{c}\n" for i, c in enumerate(pal))
           + "".join(f"color{i + 8} #{c}\n" for i, c in enumerate([p["overlay"]] + pal[1:7] + [p["text"]])))
     # Hyprland
-    write(cfg / "hypr/theme.lua", "-- Пишет calisto-theme\nreturn { " + ", ".join(f'{k} = "{p[k]}"' for k in ("base", "mantle", "crust", "surface1", "text", "accent", "accent2", "red", "green", "yellow")) + f', bar_alpha = "{title}", rounding = {r}, border = {bw}, effects = {fx} }}\n')
+    write(cfg / "hypr/theme.lua", "-- Пишет calisto-theme\nreturn { " + ", ".join(f'{k} = "{p[k]}"' for k in ("base", "mantle", "crust", "surface1", "text", "accent", "accent2", "red", "green", "yellow")) + f', bar_alpha = "{title}", rounding = {r}, border = {bw}, effects = {fx}, light = {str(light).lower()} }}\n')
     # btop
     b = {"main_fg": "text", "title": "text", "hi_fg": "accent", "selected_bg": "surface1", "selected_fg": "accent", "inactive_fg": "overlay", "graph_text": "subtext", "proc_misc": "teal", "cpu_box": "accent", "mem_box": "green", "net_box": "peach", "proc_box": "accent2", "div_line": "surface1",
          "temp_start": "green", "temp_mid": "yellow", "temp_end": "red", "cpu_start": "teal", "cpu_mid": "accent2", "cpu_end": "accent", "free_start": "teal", "free_mid": "teal", "free_end": "green", "cached_start": "accent2", "cached_mid": "accent2", "cached_end": "accent", "available_start": "yellow", "available_mid": "peach", "available_end": "peach",
@@ -143,16 +156,16 @@ def files(st):
     e = [("text", p["text"], None), ("cursor", p["accent"], None), ("selection", None, p["surface1"]), ("current-line", None, p["text"] + "14"), ("line-numbers", p["overlay"], None), ("current-line-number", p["accent"], None), ("bracket-match", p["accent"], p["surface1"]), ("search-match", p["crust"], p["yellow"])]
     d = {"comment": "overlay", "string": "green", "keyword": "accent", "statement": "accent", "type": "yellow", "number": "peach", "constant": "peach", "boolean": "peach", "special-char": "teal", "preprocessor": "pink", "function": "accent2", "identifier": "text", "builtin": "accent2", "error": "red", "heading": "accent", "note": "yellow", "link-destination": "teal"}
     st_ = lambda n, fg, bg: f'<style name="{n}"' + (f' foreground="#{fg}"' if fg else "") + (f' background="#{bg}"' if bg else "") + "/>"
-    write(own / "editor/calisto.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<style-scheme id="calisto" name="Calisto" version="1.0">\n' + "\n".join([st_(*x) for x in e] + [st_("def:" + n, p[c] if c in ("text", "overlay") else vivid(p[c]), None) for n, c in d.items()]) + "\n</style-scheme>\n")
+    write(own / "editor/calisto.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<style-scheme id="calisto" name="Calisto" version="1.0">\n' + "\n".join([st_(*x) for x in e] + [st_("def:" + n, p[c] if c in ("text", "overlay") else strong(p[c]), None) for n, c in d.items()]) + "\n</style-scheme>\n")
     # Qt
     q = lambda c: "#ff" + c
     def row(fg, hi, hifg): return ", ".join(map(q, [fg, p["surface0"], p["surface1"], p["surface0"], p["crust"], p["mantle"], fg, "ffffff", fg, p["mantle"], p["base"], p["crust"], hi, hifg, p["teal"], p["pink"], p["base"], p["base"], p["surface0"], p["text"], p["overlay"], p["accent"]]))
     qt = own / "qt-colors.conf"
     write(qt, f"[ColorScheme]\nactive_colors={row(p['text'], p['accent'], p['crust'])}\ndisabled_colors={row(p['overlay'], p['surface1'], p['overlay'])}\ninactive_colors={row(p['text'], p['accent'], p['crust'])}\n")
     edit(cfg / "qt6ct/qt6ct.conf", (r"^color_scheme_path=.*", f"color_scheme_path={qt}"), (r"^icon_theme=.*", f"icon_theme={icons}"))
-    edit(cfg / "pcmanfm-qt/default/settings.conf", (r"^FallbackIconThemeName=.*", f"FallbackIconThemeName={icons}"), (r"^BgColor=.*", f"BgColor=#{p['mantle']}"))
+    edit(cfg / "pcmanfm-qt/default/settings.conf", (r"^FallbackIconThemeName=.*", f"FallbackIconThemeName={icons}"), (r"^BgColor=.*", f"BgColor=#{p['mantle']}"), *(((r"^FgColor=.*", "FgColor=#" + (p["text"] if light else "ffffff")), (r"^ShadowColor=.*", "ShadowColor=#" + (p["crust"] if light else "11111b"))) if turned else ()))
     edit(cfg / "cava/config", (r"^gradient_color_1.*", f'gradient_color_1 = "#{p["accent2"]}"'), (r"^gradient_color_2.*", f'gradient_color_2 = "#{p["accent"]}"'), (r"^gradient_color_3.*", f'gradient_color_3 = "#{p["pink"]}"'))
-    return p, icons
+    return p, icons, turned
 
 def power(st, source):
     """Графика от аккумулятора. plugged: что вернуть у розетки; пока он записан, выбор руками не трогаем."""
@@ -161,6 +174,19 @@ def power(st, source):
         if "plugged" not in st: st["plugged"] = old; st["effects"] = st["battery"]
     elif st.get("plugged") in EFFECTS: st["effects"] = st.pop("plugged")
     return st["effects"] != old
+
+def desk_stop():
+    if subprocess.run(["pkill", "-x", "pcmanfm-qt"]).returncode: return False
+    for _ in range(40):
+        if subprocess.run(["pgrep", "-x", "pcmanfm-qt"], stdout=subprocess.DEVNULL).returncode: break
+        time.sleep(.05)
+    return True
+
+def desk_start():
+    subprocess.Popen(["pcmanfm-qt", "--desktop", "--profile", "default"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(50):
+        if not subprocess.run(["busctl", "--user", "status", "org.pcmanfm.PCManFM"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode: return
+        time.sleep(.1)
 
 def main():
     a = sys.argv[1:]
@@ -182,10 +208,15 @@ def main():
         power(st, subprocess.run(["calisto-power", "--now"], capture_output=True, text=True).stdout.strip())
     if a: st["theme"] = a[0]
     if st["theme"] not in THEMES and st["theme"] != "auto": sys.exit(__doc__)
-    p, icons = files(st)
-    if only: return
     quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    desk = not only and (st["theme"] in LIGHT) != bool(st.get("light")) and desk_stop()
+    p, icons, turned = files(st)
+    if only: return
+    if desk: desk_start()
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "icon-theme", icons], **quiet)
+    if turned:
+        for k, v in (("gtk-theme", "adw-gtk3" if st["light"] else "adw-gtk3-dark"), ("color-scheme", "prefer-light" if st["light"] else "prefer-dark")): subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", k, v], **quiet)
+    subprocess.run(["dms", "ipc", "call", "theme", "light" if st["light"] else "dark"], **quiet)
     subprocess.run(["dms", "ipc", "call", "desktopWidget", "enable" if st["clock"] == "on" else "disable", "dw_calisto_clock"], **quiet)
     subprocess.run(["hyprctl", "reload"], **quiet); subprocess.run(["pkill", "-USR1", "-x", "kitty"], **quiet); subprocess.run(["pkill", "-USR2", "-x", "cava"], **quiet)
     # Nautilus живёт в фоне со старыми цветами: перезапускаем, если его окна не открыты

@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+import os, re, sys
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+sys.path.insert(0, "/usr/local/lib/calisto"); import look, minimize
+
+LANG = (os.environ.get("LANG") or "en")[:2]
+T = {"de": ("Anleitung", "Suchen", "Nichts gefunden"), "ru": ("Руководство", "Поиск", "Ничего не нашлось"), "en": ("Guide", "Search", "Nothing found")}
+t = T.get(LANG, T["en"]); DIR = os.environ.get("CALISTO_GUIDE", "/usr/share/calisto")
+
+def source():
+    for name in ((f"GUIDE.{LANG}.md", "GUIDE.en.md") if LANG != "ru" else ("GUIDE.md",)):
+        if os.path.exists(f"{DIR}/{name}"): return open(f"{DIR}/{name}", encoding="utf8").read()
+    return open(f"{DIR}/GUIDE.md", encoding="utf8").read()
+
+def markup(s):
+    out = []
+    for i, part in enumerate(re.split(r"`([^`]*)`", s)):
+        x = GLib.markup_escape_text(part); out.append(f"<tt>{x}</tt>" if i % 2 else re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", x))
+    return "".join(out)
+
+def parse(text):
+    parts = []; lines = text.split("\n"); i = 0; new = lambda title: parts.append((title, [])); add = lambda *b: parts[-1][1].append(b)
+    while i < len(lines):
+        l = lines[i]; i += 1
+        if l.startswith("# "): new(l[2:])
+        elif l.startswith("## "): new(l[3:])
+        elif l.startswith("|"):
+            rows = [l]
+            while i < len(lines) and lines[i].startswith("|"): rows.append(lines[i]); i += 1
+            cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]; add("table", [c for k, c in enumerate(cells) if k != 1])
+        elif re.match(r"(- |\d+\. )", l): m = re.match(r"(- |\d+\. )(.*)", l); add("item", "•" if m[1] == "- " else m[1].strip(), m[2])
+        elif l.startswith("    "): add("code", l.strip())
+        elif l.strip(): add("text", l.strip())
+    return parts
+
+def words(b): return " ".join(" ".join(r) for r in b[1]) if b[0] == "table" else " ".join(b[1:])
+
+class App(Adw.Application):
+    def __init__(self): super().__init__(application_id="org.calisto.guide"); minimize.enable(self)
+
+    def do_activate(self):
+        w = self.get_active_window()
+        if w: return w.present()
+        look.follow(); self.parts = parse(source()); area = Gdk.Display.get_default().get_monitors()[0].get_geometry()
+        win = Adw.ApplicationWindow(application=self, title=t[0], default_width=min(980, area.width - 80), default_height=min(760, area.height - 60))
+        self.list = Gtk.ListBox(css_classes=["navigation-sidebar"])
+        for title, _ in self.parts: self.list.append(Gtk.Label(label=title, xalign=0, wrap=True, margin_top=4, margin_bottom=4))
+        self.search = Gtk.SearchEntry(placeholder_text=t[1], margin_start=10, margin_end=10, margin_bottom=6); self.search.connect("search-changed", self.find)
+        side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER)); side.add_top_bar(Adw.HeaderBar()); side.add_top_bar(self.search)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True); body = Adw.ToolbarView(content=self.scroll); body.add_top_bar(Adw.HeaderBar(show_title=False))
+        self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=side, title=t[0]), content=Adw.NavigationPage(child=body, title=t[0]), min_sidebar_width=230, max_sidebar_width=300)
+        win.set_content(self.split); win.set_size_request(360, 300)
+        small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640px")); small.add_setter(self.split, "collapsed", True); win.add_breakpoint(small)
+        self.list.connect("row-activated", lambda _, r: self.go(r.get_index())); self.search.set_key_capture_widget(win)
+        start = min(2, len(self.parts) - 1); self.list.select_row(self.list.get_row_at_index(start)); self.draw([self.parts[start]]); win.present()
+
+    def go(self, i): self.search.set_text(""); self.draw([self.parts[i]]); self.split.set_show_content(True)
+
+    def find(self, *_):
+        q = self.search.get_text().lower().strip()
+        if not q:
+            r = self.list.get_selected_row(); return self.draw([self.parts[r.get_index() if r else 0]])
+        found = []
+        for title, blocks in self.parts:
+            hit = []
+            for b in blocks:
+                if b[0] == "table":
+                    rows = [r for r in b[1][1:] if q in " ".join(r).lower()]
+                    if rows: hit.append(("table", [b[1][0], *rows]))
+                elif q in words(b).lower(): hit.append(b)
+            if q in title.lower(): hit = blocks
+            if hit: found.append((title, hit))
+        self.draw(found); self.split.set_show_content(True)
+
+    def draw(self, parts):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=6, margin_bottom=32, margin_start=22, margin_end=22)
+        if not parts: self.scroll.set_child(Adw.StatusPage(icon_name="system-search-symbolic", title=t[2])); return
+        text = lambda s, **k: Gtk.Label(label=markup(s), use_markup=True, wrap=True, xalign=0, selectable=True, focusable=False, **k)
+        for title, blocks in parts:
+            box.append(Gtk.Label(label=title, xalign=0, wrap=True, margin_top=10, css_classes=["title-2"]))
+            for b in blocks:
+                if b[0] == "table":
+                    group = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE, margin_bottom=8); box.append(group)
+                    for r in b[1][1:]: group.append(Adw.ActionRow(title=markup(r[0]), subtitle=markup("\n".join(c for c in r[1:] if c)), activatable=False, title_selectable=True, subtitle_selectable=True))
+                elif b[0] == "item":
+                    h = Gtk.Box(spacing=10); n = Gtk.Label(label=b[1], valign=Gtk.Align.START, css_classes=["dim-label"]); h.append(n); h.append(text(b[2], hexpand=True)); box.append(h)
+                elif b[0] == "code": c = text(f"`{b[1]}`"); c.add_css_class("card"); c.set_margin_start(2); box.append(c)
+                else: box.append(text(b[1]))
+        self.scroll.set_child(Adw.Clamp(child=box, maximum_size=720)); self.scroll.get_vadjustment().set_value(0)
+
+if __name__ == "__main__": App().run(sys.argv[:1])

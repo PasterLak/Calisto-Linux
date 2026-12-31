@@ -4,7 +4,7 @@ import collections, os, pathlib, re, subprocess, sys
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); gi.require_version("Gly", "2"); gi.require_version("GlyGtk4", "2")
 from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, Graphene, Gsk, Gtk
-sys.path.insert(0, "/usr/local/lib/calisto"); import minimize
+sys.path.insert(0, "/usr/local/lib/calisto"); import look, minimize
 
 T = {
  "de": dict(app="Fotos", empty="Keine Bilder", emptyb="Bild hierher ziehen oder öffnen", open="Öffnen", prev="Vorheriges", next="Nächstes", rot="Drehen", full="Vollbild", wall="Als Hintergrundbild", edit="Zuschneiden und bearbeiten", trash="In den Papierkorb", trashed="Im Papierkorb: {}", undo="Rückgängig", bad="Bild lässt sich nicht öffnen"),
@@ -123,9 +123,9 @@ class Win(Adw.ApplicationWindow):
         def frame(img, r):
             try: f = img.next_frame_finish(r)
             except GLib.Error as e: return fail(e)
-            self.busy.discard(p); self.cache[p] = (GlyGtk4.frame_get_texture(f), img, f.get_delay())
-            size = lambda: sum(c[0].get_width() * c[0].get_height() * 4 for c in self.cache.values() if c)
-            while len(self.cache) > 1 and (len(self.cache) > 5 or size() > 200 << 20):
+            self.busy.discard(p); self.cache[p] = (f, img, f.get_delay())
+            size = lambda: sum(c[0].get_stride() * c[0].get_height() for c in self.cache.values() if c)
+            while len(self.cache) > 1 and (len(self.cache) > 3 or size() > 200 << 20):
                 old = next(iter(self.cache))
                 if old == self.path: self.cache.move_to_end(old); continue
                 del self.cache[old]
@@ -138,7 +138,7 @@ class Win(Adw.ApplicationWindow):
     def display(self, p):
         got = self.cache[p]
         if not got: self.canvas.show(None); self.toast.add_toast(Adw.Toast(title=t["bad"], timeout=3)); return
-        self.canvas.show(got[0])
+        self.canvas.show(GlyGtk4.frame_get_texture(got[0]))
         if got[2] > 0: self.play(p, got[1], got[2])
 
     def play(self, p, img, delay):      # GIF, WebP: следующий кадр просим, когда показан прошлый
@@ -205,7 +205,7 @@ class Win(Adw.ApplicationWindow):
 class App(Adw.Application):
     def __init__(self): super().__init__(application_id="org.calisto.view", flags=Gio.ApplicationFlags.HANDLES_OPEN); minimize.enable(self); self.win = None
     def do_startup(self):
-        Adw.Application.do_startup(self); Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        Adw.Application.do_startup(self); look.follow()
         c = Gtk.CssProvider(); c.load_from_string(CSS); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), c, 900)
     def window(self):
         if not self.win: self.win = Win(self); self.win.connect("destroy", lambda *_: setattr(self, "win", None))

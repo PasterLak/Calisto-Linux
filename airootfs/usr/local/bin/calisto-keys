@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+import json, os, pathlib, subprocess, sys
+
+GROUPS = {"apps": ("Programme und System", "Программы и система", "Programs and system"), "windows": ("Fenster", "Окна", "Windows"), "desks": ("Arbeitsflächen und Monitore", "Рабочие столы и мониторы", "Workspaces and monitors"),
+          "shots": ("Bildschirmfotos und Aufnahme", "Снимки и запись экрана", "Screenshots and recording"), "media": ("Sondertasten", "Звук и яркость", "Media keys"), "own": ("Eigene", "Свои", "Your own")}
+TEXT = {
+ "apps": {
+  "Terminal (in a folder: opens there)": ("Terminal (im offenen Ordner)", "Терминал (в открытой папке)"), "Apps": ("Programme", "Программы"), "Quick search: apps, files, commands": ("Schnellsuche: Programme, Dateien, Befehle", "Быстрый поиск: программы, файлы, команды"),
+  "Files": ("Dateien", "Файлы"), "Browser": ("Browser", "Браузер"), "Private browser window": ("Privates Browserfenster", "Приватное окно браузера"), "Clipboard": ("Zwischenablage", "История буфера обмена"),
+  "Random wallpaper": ("Zufälliges Hintergrundbild", "Случайные обои"), "Choose wallpaper": ("Hintergrundbild wählen", "Выбрать обои"), "Color picker": ("Farbpipette", "Пипетка"), "Show shortcuts": ("Tastenkürzel anzeigen", "Показать клавиши"),
+  "Settings": ("Einstellungen", "Настройки"), "Control center": ("Schnelleinstellungen", "Быстрые настройки"), "Notifications": ("Benachrichtigungen", "Уведомления"), "Night mode": ("Nachtlicht", "Ночной свет"),
+  "Caffeine: stay awake": ("Koffein: wach bleiben", "Кофеин: не засыпать"), "Lock screen": ("Bildschirm sperren", "Заблокировать экран"), "Shut down, restart": ("Ausschalten, neu starten", "Выключить, перезагрузить"),
+  "Processes": ("Prozesse", "Процессы"), "Task manager": ("Task-Manager", "Диспетчер задач"), "Update system": ("System aktualisieren", "Обновить систему")},
+ "windows": {
+  "Tiling on/off": ("Kacheln an/aus", "Плитка: включить, выключить"), "Float or tile window": ("Fenster frei oder gekachelt", "Окно свободно или в плитке"), "Close window": ("Fenster schließen", "Закрыть окно"), "Maximize": ("Maximieren", "Развернуть"),
+  "Fullscreen": ("Vollbild", "На весь экран"), "Minimize": ("Minimieren", "Свернуть"), "Bring back minimized window": ("Minimiertes Fenster zurückholen", "Вернуть свёрнутое окно"), "Show desktop": ("Schreibtisch zeigen", "Показать рабочий стол"),
+  "Move window": ("Fenster verschieben", "Двигать окно"), "Resize window": ("Fenstergröße ändern", "Менять размер окна"), "Next window": ("Nächstes Fenster", "Следующее окно"),
+  "Focus left": ("Fenster links wählen", "Перейти к окну слева"), "Focus right": ("Fenster rechts wählen", "Перейти к окну справа"), "Focus up": ("Fenster oben wählen", "Перейти к окну сверху"), "Focus down": ("Fenster unten wählen", "Перейти к окну снизу"),
+  "Window to the left half": ("Fenster auf die linke Hälfte", "Окно на левую половину"), "Window to the right half": ("Fenster auf die rechte Hälfte", "Окно на правую половину"),
+  "Window over the whole desktop": ("Fenster über den ganzen Schreibtisch", "Окно на весь стол"), "Window back to its size": ("Fenster in alter Größe", "Вернуть прежний размер")},
+ "desks": {
+  "Workspace overview": ("Übersicht der Arbeitsflächen", "Обзор рабочих столов"), **{f"Workspace {n}": (f"Arbeitsfläche {n}", f"Рабочий стол {n}") for n in "123"},
+  **{f"Move window to workspace {n}": (f"Fenster auf Arbeitsfläche {n}", f"Окно на рабочий стол {n}") for n in "123"},
+  "Second monitor": ("Zweiter Monitor", "Второй монитор"), "Move window to the second monitor": ("Fenster auf den zweiten Monitor", "Окно на второй монитор"), "Move window to the left monitor": ("Fenster auf den linken Monitor", "Окно на левый монитор"),
+  "Move window to the right monitor": ("Fenster auf den rechten Monitor", "Окно на правый монитор"), "Next workspace": ("Nächste Arbeitsfläche", "Следующий рабочий стол"), "Previous workspace": ("Vorherige Arbeitsfläche", "Предыдущий рабочий стол")},
+ "shots": {
+  "Screenshot: area": ("Bildschirmfoto: Bereich", "Снимок области"), "Screenshot: everything": ("Bildschirmfoto: alles", "Снимок всего экрана"), "Screenshot: window": ("Bildschirmfoto: Fenster", "Снимок окна"),
+  "Record screen: start, stop": ("Aufnahme starten, beenden", "Запись экрана: начать, закончить")},
+ "media": {
+  "Volume up": ("Lauter", "Громче"), "Volume down": ("Leiser", "Тише"), "Mute": ("Stumm", "Без звука"), "Mute microphone": ("Mikrofon stumm", "Выключить микрофон"), "Play/pause": ("Wiedergabe, Pause", "Играть, пауза"),
+  "Next track": ("Nächster Titel", "Следующая песня"), "Previous track": ("Vorheriger Titel", "Предыдущая песня"), "Brighter": ("Heller", "Ярче"), "Darker": ("Dunkler", "Темнее")},
+}
+MOUSE = {"mouse:272": ("Linke Maustaste", "Левая кнопка мыши", "Left mouse button"), "mouse:273": ("Rechte Maustaste", "Правая кнопка мыши", "Right mouse button"), "mouse_down": ("Mausrad runter", "Колесо вниз", "Wheel down"), "mouse_up": ("Mausrad hoch", "Колесо вверх", "Wheel up")}
+TITLE = ("Tastenkürzel", "Клавиши Calisto", "Shortcuts")
+
+def sheet(source, lang):
+    at = {"de": 0, "ru": 1}.get(lang, 2); where = {d: (g, names) for g, items in TEXT.items() for d, names in items.items()}; out = {}
+    for binds in source["binds"].values():
+        for b in binds:
+            group, names = where.get(b.get("desc", ""), ("own", None))
+            if names and at < 2: b = {**b, "desc": names[at]}
+            b = {**b, "key": "+".join(MOUSE[k][at] if k in MOUSE else k for k in b["key"].split("+"))}
+            out.setdefault(GROUPS[group][at], []).append(b)
+    return {**{k: v for k, v in source.items() if k in ("modKey", "mod")}, "title": TITLE[at], "provider": "calisto", "binds": out}
+
+if __name__ == "__main__":
+    try:
+        source = json.loads(subprocess.run(["dms", "keybinds", "show", "hyprland"], capture_output=True, text=True, check=True).stdout)
+        f = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "dms/cheatsheets/calisto.json"; f.parent.mkdir(parents=True, exist_ok=True)
+        new = json.dumps(sheet(source, os.environ.get("LANG", "en")[:2]), ensure_ascii=False)
+        if not f.exists() or f.read_text(encoding="utf8") != new: tmp = f.with_suffix(".tmp"); tmp.write_text(new, encoding="utf8"); tmp.replace(f)
+        name = "calisto"
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e: print("calisto-keys:", e, file=sys.stderr); name = "hyprland"
+    sys.exit(subprocess.run(["dms", "ipc", "call", "keybinds", "toggle", name], stdout=subprocess.DEVNULL).returncode)

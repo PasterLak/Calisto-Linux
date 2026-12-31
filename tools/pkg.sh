@@ -8,7 +8,7 @@ mkdir -p "$w"; cp "$src/pkgs/$n/"* "$src/VERSION" "$w/"
 if [[ -f $src/pkgs/$n/files ]]; then
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   bash "$src/tools/files.sh" "$n" > "$t/list"; mkdir "$t/r"; rsync -a --files-from="$t/list" "$src/airootfs/" "$t/r/"
-  if [[ $n == calisto ]]; then rsync -a "$src/airootfs/etc/skel/" "$t/r/usr/share/calisto/skel/"; cp "$src/GUIDE.md" "$t/r/usr/share/calisto/"; fi
+  if [[ $n == calisto ]]; then rsync -a "$src/airootfs/etc/skel/" "$t/r/usr/share/calisto/skel/"; cp "$src"/GUIDE*.md "$t/r/usr/share/calisto/"; fi
   tar -C "$t/r" --owner=0 --group=0 --sort=name -cf "$w/files.tar" .
 fi
 chown -R build "$w"; cd "$w"; rm -f ./*.pkg.tar.zst

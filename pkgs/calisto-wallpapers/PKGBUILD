@@ -1,6 +1,6 @@
 # Обои отдельно: они большие и меняются редко
 pkgname=calisto-wallpapers
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="Wallpapers of Calisto"
 arch=(any)

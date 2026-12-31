@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calisto Guide
+Name[de]=Calisto-Anleitung
+Name[ru]=Руководство Calisto
+Comment=Shortcuts, settings, updates, help
+Comment[de]=Tasten, Einstellungen, Updates, Hilfe
+Comment[ru]=Клавиши, настройки, обновления, помощь
+Exec=calisto-guide
+Icon=help-browser
+Categories=Utility;Documentation;
+Keywords=help;guide;manual;помощь;руководство;Hilfe;Anleitung;

@@ -3,6 +3,8 @@
 f=$1
 if [[ ${f:-random} == random ]]; then
   now=$(dms ipc call wallpaper get 2>/dev/null)
-  f=$(find -L ~/Wallpaper /usr/share/backgrounds/calisto -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -vxF "$now" | shuf -n1)
+  light=$(jq -r '.light // false' ~/.config/calisto/theme.json 2>/dev/null)
+  [[ $light == true ]] && skip='/calisto/calisto-(0[1-9]|1[0-8])\.jpg$' || skip='/calisto/calisto-(19|20)\.jpg$'
+  f=$(find -L ~/Wallpaper /usr/share/backgrounds/calisto -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -vxF "$now" | grep -vE "$skip" | shuf -n1)
 fi
 [[ -f $f ]] && dms ipc call wallpaper set "$(realpath "$f")"

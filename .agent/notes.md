@@ -76,3 +76,11 @@
 - Nautilus не отдаёт список вкладок по D-Bus. Вкладку корзины закрывает `send_shortcut` Ctrl+W: последняя вкладка закрывает и окно.
 - Слабую видеокарту при первом входе узнаёт `calisto-session` по строкам «Using: OpenGL ES» и «Renderer» в `hyprland.log` (HD3000 это ES 3.0) и ставит среднюю графику.
 - `systemd-oomd` без `ManagedOOM` ничего не делает, поэтому `earlyoom`; параметры в `earlyoom.service.d/calisto.conf`.
+- Светлые темы перечислены в `LIGHT` в `calisto-theme`, признак `light` лежит в `theme.json` и `hypr/theme.lua`. Свои окна GTK берут его через `look.follow()`. При смене светлого на тёмное стол pcmanfm-qt останавливается и запускается заново, иначе он затрёт цвет подписей.
+- Обои 19 и 20 светлые (`make-abstract.py … 19 20`). `calisto-wallpaper random` берёт встроенные обои только под яркость темы.
+- Подсказка клавиш: `calisto-keys` переводит вывод `dms keybinds show hyprland` и кладёт его в `~/.config/dms/cheatsheets/calisto.json`. Новая клавиша в `binds.lua`: перевод добавить в `TEXT`, иначе попадёт в «Свои» без перевода.
+- Руководство: `GUIDE.md` (ru, с разделами для разработки), `GUIDE.de.md`, `GUIDE.en.md`. Показывает `calisto-guide`, он понимает заголовки `##`, таблицы, списки, `**` и обратные кавычки.
+- Запись: `calisto-record` один раз пробует VAAPI и NVENC через ffmpeg, итог в `~/.cache/calisto/encoder` до смены ядра. Если запись видеокартой оборвалась в первые 5 секунд, повторяет через x264.
+- Отпечаток проверяется без датчика: в юнит fprintd добавить `FP_VIRTUAL_DEVICE=/run/x.sock`, снять `ProtectSystem`, `RestrictAddressFamilies`, `PrivateUsers`; в сокет писать `SCAN имя`. Окно запускать из сеанса (`hyprctl dispatch exec`), снаружи polkit отказывает.
+- Правый щелчок по столу не должен переводить слой в Exclusive: смена через 80 мс закрывала только что открытое меню.
+- `calisto-view`: GTK держит копию показанной текстуры в памяти видеокарты, пока жив объект текстуры. Поэтому в кэше лежат кадры glycin, а текстура создаётся при показе.

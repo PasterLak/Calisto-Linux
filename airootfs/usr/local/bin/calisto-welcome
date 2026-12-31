@@ -5,7 +5,7 @@ os.environ["GSK_RENDERER"] = "cairo"      # простому окну OpenGL н�
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
-sys.path.insert(0, "/usr/local/lib/calisto"); import minimize
+sys.path.insert(0, "/usr/local/lib/calisto"); import look, minimize
 
 LIVE = os.path.isdir("/run/archiso")
 DONE = pathlib.Path.home() / ".config/calisto/welcome-done"
@@ -29,7 +29,12 @@ MORE = {
 }
 CUR = (os.environ.get("LANG") or "en")[:2]
 if CUR not in T: CUR = "en"
-t = {**T[CUR], **MORE[CUR]}
+FINGER = {
+ "de": dict(finger="Fingerabdruck", fingers="Bildschirm mit dem Finger entsperren", which="Finger", names=["Rechter Zeigefinger", "Rechter Daumen", "Rechter Mittelfinger", "Linker Zeigefinger", "Linker Daumen", "Linker Mittelfinger"], add="Aufnehmen", wipe="Alle Abdrücke löschen", have="Gespeichert: {}", none="Noch kein Abdruck gespeichert", touch="Finger auf den Leser legen, dann abheben", again="Noch einmal", short="Zu kurz oder zu schnell, noch einmal", middle="Finger in die Mitte legen", lift="Finger abheben und neu auflegen", ok="Fertig. Der Sperrbildschirm nimmt jetzt den Finger", dup="Dieser Finger ist schon gespeichert", fail="Hat nicht geklappt", where="Gilt für den Sperrbildschirm. Beim Anmelden bleibt das Passwort"),
+ "ru": dict(finger="Отпечаток пальца", fingers="Снимать блокировку экрана пальцем", which="Палец", names=["Правый указательный", "Правый большой", "Правый средний", "Левый указательный", "Левый большой", "Левый средний"], add="Записать", wipe="Удалить все отпечатки", have="Записаны: {}", none="Отпечатков пока нет", touch="Приложи палец к датчику и убери", again="Ещё раз", short="Слишком быстро, ещё раз", middle="Приложи палец посередине", lift="Убери палец и приложи снова", ok="Готово. Блокировка экрана теперь снимается пальцем", dup="Этот палец уже записан", fail="Не получилось", where="Работает на экране блокировки. При входе в систему нужен пароль"),
+ "en": dict(finger="Fingerprint", fingers="Unlock the screen with a finger", which="Finger", names=["Right index finger", "Right thumb", "Right middle finger", "Left index finger", "Left thumb", "Left middle finger"], add="Record", wipe="Delete all fingerprints", have="Saved: {}", none="No fingerprint saved yet", touch="Touch the reader, then lift the finger", again="Once more", short="Too short or too fast, once more", middle="Put the finger in the middle", lift="Lift the finger and touch again", ok="Done. The lock screen now accepts the finger", dup="This finger is already saved", fail="That did not work", where="Works on the lock screen. Logging in still needs the password"),
+}
+t = {**T[CUR], **MORE[CUR], **FINGER[CUR]}
 
 def run(*cmd):
     subprocess.Popen(cmd, env={k: v for k, v in os.environ.items() if k != "GSK_RENDERER"}, start_new_session=True)
@@ -58,13 +63,99 @@ def marks():
     files = (pathlib.Path.home() / ".config/calisto/theme.json", pathlib.Path.home() / ".config/dms/settings.json", DONE)
     return [f.stat().st_mtime_ns if f.exists() else 0 for f in files]
 
+class Finger:
+    KEYS = ["right-index-finger", "right-thumb", "right-middle-finger", "left-index-finger", "left-thumb", "left-middle-finger"]
+    NAME, NODE = "net.reactivated.Fprint", "/net/reactivated/Fprint/Manager"
+
+    @classmethod
+    def call(cls, path, iface, method, args, done, wait=25000):
+        def ready(bus, r):
+            try: done(bus.call_finish(r).unpack(), None)
+            except GLib.Error as e: done(None, Gio.DBusError.get_remote_error(e) or e.message)
+        try: Gio.bus_get_sync(Gio.BusType.SYSTEM).call(cls.NAME, path, f"{cls.NAME}.{iface}", method, args, None, Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, wait, None, ready)
+        except GLib.Error as e: done(None, e.message)
+
+    @classmethod
+    def present(cls, done): cls.call(cls.NODE, "Manager", "GetDefaultDevice", None, lambda r, e: done(bool(r)))
+
+    def __init__(self, page, group):
+        self.dev = None; self.on = False; self.page = page; self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM); self.steps = 5; self.step = 0
+        self.saved = Adw.ActionRow(title=t["finger"], subtitle=t["none"]); self.saved.add_prefix(Gtk.Image.new_from_icon_name("fingerprint-symbolic")); group.add(self.saved)
+        self.wipe = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=t["wipe"], valign=Gtk.Align.CENTER, visible=False, css_classes=["flat"]); self.wipe.connect("clicked", self.clear); self.saved.add_suffix(self.wipe)
+        self.which = Adw.ComboRow(title=t["which"], model=Gtk.StringList.new(t["names"])); group.add(self.which)
+        self.add = Gtk.Button(label=t["add"], valign=Gtk.Align.CENTER, css_classes=["suggested-action"]); self.add.connect("clicked", self.start); self.which.add_suffix(self.add)
+        self.state = Adw.ActionRow(visible=False); self.bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=120); self.state.add_suffix(self.bar); group.add(self.state)
+        self.sub = self.bus.signal_subscribe(self.NAME, f"{self.NAME}.Device", "EnrollStatus", None, None, Gio.DBusSignalFlags.NONE, self.status)
+        page.connect("hidden", self.stop); self.call(self.NODE, "Manager", "GetDefaultDevice", None, self.found)
+
+    def found(self, r, e):
+        if r: self.dev = r[0]; self.fresh()
+        else: self.say(t["fail"]); self.add.set_sensitive(False)
+
+    def fresh(self):
+        def done(r, e):
+            have = [t["names"][self.KEYS.index(k)] if k in self.KEYS else k for k in (r[0] if r else [])]
+            self.saved.set_subtitle(t["have"].format(", ".join(have)) if have else t["none"]); self.wipe.set_visible(bool(have))
+        self.call(self.dev, "Device", "ListEnrolledFingers", GLib.Variant("(s)", (GLib.get_user_name(),)), done)
+
+    def say(self, text, busy=False): self.state.set_title(text); self.state.set_visible(True); self.bar.set_visible(busy); self.bar.set_fraction(min(1, self.step / max(1, self.steps)))
+
+    def claimed(self, then):
+        def done(r, e):
+            if e: self.say(t["fail"]); self.end(); return
+            then()
+        self.on = True; self.add.set_sensitive(False); self.wipe.set_sensitive(False)
+        self.call(self.dev, "Device", "Claim", GLib.Variant("(s)", (GLib.get_user_name(),)), done)
+
+    def end(self):
+        self.on = False; self.add.set_sensitive(True); self.wipe.set_sensitive(True); self.call(self.dev, "Device", "Release", None, lambda r, e: self.fresh())
+
+    def start(self, *_):
+        if self.on: return
+        self.step = 0
+        def go():
+            def count(r, e): self.steps = r[0] if r and r[0] > 0 else 5
+            self.bus.call(self.NAME, self.dev, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (f"{self.NAME}.Device", "num-enroll-stages")), None, Gio.DBusCallFlags.NONE, 5000, None, lambda b, r: count(self.value(b, r), None))
+            self.call(self.dev, "Device", "EnrollStart", GLib.Variant("(s)", (self.KEYS[self.which.get_selected()],)), begun, 120000)
+        def begun(r, e):
+            if e: self.say(t["fail"]); self.end()
+            else: self.say(t["touch"], True)
+        self.claimed(go)
+
+    @staticmethod
+    def value(bus, r):
+        try: return bus.call_finish(r).unpack()
+        except GLib.Error: return None
+
+    def status(self, bus, sender, path, iface, signal, args):
+        if not self.on: return
+        result, done = args.unpack()
+        if result == "enroll-stage-passed": self.step += 1
+        text = {"enroll-completed": "ok", "enroll-stage-passed": "again", "enroll-retry-scan": "again", "enroll-swipe-too-short": "short", "enroll-too-fast": "short", "enroll-finger-not-centered": "middle", "enroll-remove-and-retry": "lift", "enroll-duplicate": "dup"}.get(result, "fail")
+        self.say(t[text], not done)
+        if not done: return
+        self.call(self.dev, "Device", "EnrollStop", None, lambda r, e: self.end())
+        if result == "enroll-completed": run("sh", "-c", "dms ipc call settings set enableFprint false; dms ipc call settings set enableFprint true")
+
+    def clear(self, *_):
+        if self.on: return
+        def gone(r, e):
+            self.end()
+            if e: self.say(t["fail"])
+            else: self.state.set_visible(False); run("dms", "ipc", "call", "settings", "set", "enableFprint", "false")
+        self.claimed(lambda: self.call(self.dev, "Device", "DeleteEnrolledFingers2", None, gone, 120000))
+
+    def stop(self, *_):
+        self.bus.signal_unsubscribe(self.sub)
+        if self.on: self.call(self.dev, "Device", "EnrollStop", None, lambda r, e: self.end())
+
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="org.calisto.first" if "--first" in sys.argv else "org.calisto.welcome"); minimize.enable(self); self.quiet = False; self.win = None; self.stamp = None
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        look.follow()
         self.theme = follow_theme()
         if self.get_flags() & Gio.ApplicationFlags.IS_SERVICE: self.hold(); GLib.idle_add(self.prepare)
 
@@ -115,13 +206,15 @@ class App(Adw.Application):
         self.watch = Gio.File.new_for_path(str(pathlib.Path.home() / ".config/calisto/theme.json")).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES); self.watch.connect("changed", fresh)
         g.add(self.night())
         g.add(self.row(t["net"], "", "network-wireless-symbolic", "dms", "ipc", "call", "widget", "toggle", "calistoNetwork"))
-        g.add(self.row(t["keys"], t["keyss"], "input-keyboard-symbolic", "dms", "ipc", "call", "keybinds", "toggle", "hyprland"))
+        g.add(self.row(t["keys"], t["keyss"], "input-keyboard-symbolic", "calisto-keys"))
 
         p = Adw.PreferencesGroup(title=t["power"]); page.add(p)
         for k, name, icon in (("acProfileName", "ac", "ac-adapter-symbolic"), ("batteryProfileName", "bat", "battery-symbolic")):
             self.combo(p, t[name], "", icon, t["powers"], ["", "0", "1", "2"], dms.get(k, ""), lambda v, k=k: run("dms", "ipc", "call", "settings", "set", k, v))
         self.combo(p, t["gbat"], t["gbats"], "battery-symbolic", [t["same"], *t["effectss"]], ["same", *fx], now.get("battery", "same"), lambda v: run("calisto-theme", "--battery", v))
         if any(pathlib.Path("/sys/class/power_supply").glob("BAT*")): p.add(self.row(t["limit"], t["limits"], "battery-symbolic", "dms", "ipc", "call", "settings", "openWith", "battery"))
+
+        f = self.link(t["finger"], t["fingers"], "fingerprint-symbolic", self.finger); f.set_visible(False); p.add(f); Finger.present(lambda ok: f.set_visible(ok))
 
         if not LIVE:
             a = Adw.PreferencesGroup(title=t["apps"]); page.add(a)
@@ -135,10 +228,18 @@ class App(Adw.Application):
             g2.add(self.row(t["upd"], t["upds"] if os.path.exists("/usr/share/libalpm/scripts/snap-pac") else t["updn"], "software-update-available-symbolic", "calisto-update", "--window"))
         g2.add(self.row(t["more"], t["mores"], "preferences-system-symbolic", "dms", "ipc", "call", "settings", "focusOrToggle"))
         g2.add(self.row(t["store"], t["stores"], "system-software-install-symbolic", "bazaar"))
-        g2.add(self.row(t["guide"], "", "help-browser-symbolic", "calisto-edit", "/usr/share/calisto/GUIDE.md"))
+        g2.add(self.row(t["guide"], "", "help-browser-symbolic", "calisto-guide"))
         show = Adw.SwitchRow(title=t["show"], active=not DONE.exists())
         show.connect("notify::active", lambda r, _: self.mark(not r.get_active())); g2.add(show)
         return win
+
+    def link(self, title, sub, icon, page):
+        r = Adw.ActionRow(title=title, subtitle=sub, activatable=True); r.add_prefix(Gtk.Image.new_from_icon_name(icon)); r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        r.connect("activated", lambda *_: self.nav.push(page())); return r
+
+    def finger(self):
+        page = Adw.PreferencesPage(); view = Adw.ToolbarView(content=page); view.add_top_bar(Adw.HeaderBar()); g = Adw.PreferencesGroup(description=t["where"]); page.add(g)
+        nav = Adw.NavigationPage(child=view, title=t["finger"]); nav.reader = Finger(nav, g); return nav
 
     def lang(self, group, done):
         names = list(LANGS); r = Adw.ComboRow(title=t["lang"], subtitle=t["langs"], model=Gtk.StringList.new(names)); r.add_prefix(Gtk.Image.new_from_icon_name("preferences-desktop-locale-symbolic"))

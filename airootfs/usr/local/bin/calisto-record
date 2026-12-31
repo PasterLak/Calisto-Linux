@@ -1,20 +1,48 @@
 #!/usr/bin/env bash
-# Запись экрана со звуком системы: первый вызов начинает, второй заканчивает. Красная кнопка со временем на панели (плагин calistoRecord) тоже останавливает
-state=$XDG_RUNTIME_DIR/calisto-record      # в нём время начала и путь; файл есть, пока идёт запись
+state=$XDG_RUNTIME_DIR/calisto-record; log=$XDG_RUNTIME_DIR/calisto-record.log
 case ${LANG:0:2} in
   ru) started="Запись экрана идёт"; hint="Закончить: красная кнопка на панели или Super+Shift+R"; saved="Запись сохранена"; failed="Запись не удалась"; open="Открыть";;
   de) started="Bildschirmaufnahme läuft"; hint="Beenden: roter Knopf im Panel oder Super+Umschalt+R"; saved="Aufnahme gespeichert"; failed="Aufnahme fehlgeschlagen"; open="Öffnen";;
   *)  started="Recording the screen"; hint="Stop: red button on the panel or Super+Shift+R"; saved="Recording saved"; failed="Recording failed"; open="Open";;
 esac
+
+try() { timeout 5 ffmpeg -hide_banner -loglevel error "$@" -frames:v 5 -f null - </dev/null >/dev/null 2>&1; }
+encoder() {
+  local d src=(-f lavfi -i "color=black:s=640x360:r=30")
+  for d in /dev/dri/renderD*; do
+    [[ -r $d ]] && try -vaapi_device "$d" "${src[@]}" -vf format=nv12,hwupload -c:v h264_vaapi -qp 23 && { echo "vaapi $d"; return; }
+  done
+  [[ -e /dev/nvidiactl ]] && try "${src[@]}" -c:v h264_nvenc && { echo nvenc; return; }
+  echo x264
+}
+[[ $1 == --encoder ]] && { encoder; exit; }
+
 pkill -INT -u "$UID" -x wf-recorder && exit 0
+exec 9>"$XDG_RUNTIME_DIR/calisto-record.lock"; flock -n 9 || exit 0
 dir=$(xdg-user-dir VIDEOS)/Screencasts; mkdir -p "$dir"; file=$dir/$(date +%Y-%m-%d_%H-%M-%S).mp4
 screen=$(hyprctl monitors -j | jq -r '.[]|select(.focused).name')
-notify-send -t 2500 -a Calisto -i media-record "$started" "$hint"
 trap 'rm -f "$state"' EXIT
 audio=(); sink=$(pactl get-default-sink 2>/dev/null) && audio=(--audio="$sink.monitor")
-echo "$(date +%s) $file" > "$state"
-wf-recorder -o "$screen" "${audio[@]}" -r 30 -c libx264 -p preset=veryfast -p crf=23 -x yuv420p -f "$file" >"$XDG_RUNTIME_DIR/calisto-record.log" 2>&1
-rm -f "$state"
-if [[ -s $file ]]; then
+known=~/.cache/calisto/encoder; stamp="$(uname -r) $(ls /dev/dri 2>/dev/null | tr '\n' ' ')"; mkdir -p "${known%/*}"
+{ IFS= read -r was; read -r kind device; } 2>/dev/null < "$known"
+[[ $was == "$stamp" && $kind ]] || { read -r kind device <<< "$(encoder)"; printf '%s\n%s\n' "$stamp" "$kind $device" > "$known"; }
+notify-send -t 2500 -a Calisto -i media-record "$started" "$hint" 9>&-
+
+record() {
+  case $1 in
+    vaapi) set -- -c h264_vaapi -d "$device" -p qp=23;;
+    nvenc) set -- -c h264_nvenc -p preset=p4 -p cq=23 -x yuv420p;;
+    *) set -- -c libx264 -p preset=veryfast -p crf=23 -x yuv420p;;
+  esac
+  echo "$(date +%s) $file" > "$state"
+  wf-recorder -y -o "$screen" "${audio[@]}" -r 30 "$@" -f "$file" >"$log" 2>&1 9>&-
+}
+good() { [[ -s $file ]] && ffprobe -v error -select_streams v -show_entries stream=codec_name -of csv=p=0 "$file" 2>/dev/null | grep -q .; }
+began=$SECONDS; record "$kind"
+if ! good && [[ $kind != x264 ]] && (( SECONDS - began < 5 )); then
+  printf '%s\nx264\n' "$stamp" > "$known"; record x264
+fi
+rm -f "$state"; flock -u 9
+if good; then
   [[ $(notify-send -t 8000 -a Calisto -i video-x-generic --action=open="$open" "$saved" "${file/#$HOME/\~}") == open ]] && exec xdg-open "$file"
-else notify-send -a Calisto -i dialog-error "$failed" "$(tail -1 "$XDG_RUNTIME_DIR/calisto-record.log")"; fi
+else notify-send -a Calisto -i dialog-error "$failed" "$(tail -1 "$log")"; fi

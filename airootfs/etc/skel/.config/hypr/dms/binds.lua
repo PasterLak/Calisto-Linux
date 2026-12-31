@@ -14,7 +14,7 @@ hl.bind("SUPER + V", hl.dsp.exec_cmd("dms ipc call clipboard toggle"), { descrip
 hl.bind("SUPER + W", hl.dsp.exec_cmd("calisto-wallpaper random"), { description = "Random wallpaper" })
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("dms ipc call dash toggle wallpaper"), { description = "Choose wallpaper" })
 hl.bind("SUPER + SHIFT + X", hl.dsp.exec_cmd("dms ipc call color-picker toggle"), { description = "Color picker" })
-hl.bind("SUPER + F1", hl.dsp.exec_cmd("dms ipc call keybinds toggle hyprland"), { description = "Show shortcuts" })
+hl.bind("SUPER + F1", hl.dsp.exec_cmd("calisto-keys"), { description = "Show shortcuts" })
 hl.bind("SUPER + comma", hl.dsp.exec_cmd("dms ipc call settings focusOrToggle"), { description = "Settings" })
 hl.bind("SUPER + A", hl.dsp.exec_cmd("dms ipc call widget toggle calistoNetwork"), { description = "Control center" })
 hl.bind("SUPER + N", hl.dsp.exec_cmd("dms ipc call notifications toggle"), { description = "Notifications" })
