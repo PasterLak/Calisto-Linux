@@ -5,6 +5,7 @@ os.environ["GSK_RENDERER"] = "cairo"      # простому окну OpenGL н�
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk
+sys.path.insert(0, "/usr/local/lib/calisto"); import minimize
 
 LIVE = os.path.isdir("/run/archiso")
 DONE = pathlib.Path.home() / ".config/calisto/welcome-done"
@@ -18,13 +19,13 @@ T = {
 MORE = {
  "de": dict(next="Weiter", finish="Fertig", first="Schritt {} von {}", netq="Mit dem Internet verbinden", netok="Verbunden", netno="Noch nicht verbunden", netopen="Netze anzeigen", lookq="So soll es aussehen", apps="Programme und Geräte", appsq="Was wird noch gebraucht?", appsqs="Alles lässt sich später in den Calisto-Einstellungen nachholen",
    office="Office", offices="Word, Excel und PowerPoint öffnen", libre="LibreOffice", libres="Bewährt, öffnet fast alles. Etwa 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: nah an Microsoft Office, aber sehr neu. Etwa 800 MB aus dem AUR", get="Installieren", has="Installiert",
-   printer="Drucker", printers="Hinzufügen und einstellen", backup="Datensicherung", backups="Eigene Dateien auf eine andere Platte oder ins Netz sichern", night="Nachtlicht", nights="Wärmeres Bild am Abend. Klick auf die Zeile öffnet den Zeitplan", ready="Alles bereit", readys="Super öffnet die Programme, Super + F1 zeigt alle Tastenkürzel"),
+   printer="Drucker", printers="Hinzufügen und einstellen", backup="Datensicherung", backups="Eigene Dateien auf eine andere Platte oder ins Netz sichern", night="Nachtlicht", nights="Wärmeres Bild am Abend. Klick auf die Zeile öffnet den Zeitplan", ready="Alles bereit", updn="Calisto, Programme und Flatpak", readys="Super öffnet die Programme, Super + F1 zeigt alle Tastenkürzel"),
  "ru": dict(next="Далее", finish="Готово", first="Шаг {} из {}", netq="Подключение к интернету", netok="Подключено", netno="Пока не подключено", netopen="Показать сети", lookq="Как всё будет выглядеть", apps="Программы и устройства", appsq="Что ещё понадобится?", appsqs="Всё это можно поставить и позже в настройках Calisto",
    office="Офис", offices="Открывать Word, Excel и PowerPoint", libre="LibreOffice", libres="Проверенный, открывает почти всё. Около 500 МБ", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: похожи на Microsoft Office, но совсем новые. Около 800 МБ из AUR", get="Установить", has="Установлен",
-   printer="Принтеры", printers="Добавить и настроить", backup="Резервные копии", backups="Копия своих файлов на другой диск или в сеть", night="Ночной свет", nights="Тёплый экран вечером. Нажмите на строку, чтобы задать расписание", ready="Всё готово", readys="Super открывает программы, Super + F1 показывает все клавиши"),
+   printer="Принтеры", printers="Добавить и настроить", backup="Резервные копии", backups="Копия своих файлов на другой диск или в сеть", night="Ночной свет", nights="Тёплый экран вечером. Нажмите на строку, чтобы задать расписание", ready="Всё готово", updn="Calisto, программы и Flatpak", readys="Super открывает программы, Super + F1 показывает все клавиши"),
  "en": dict(next="Next", finish="Done", first="Step {} of {}", netq="Connect to the internet", netok="Connected", netno="Not connected yet", netopen="Show networks", lookq="Choose the look", apps="Programs and devices", appsq="What else do you need?", appsqs="You can also do this later in the Calisto settings",
    office="Office", offices="Open Word, Excel and PowerPoint files", libre="LibreOffice", libres="Proven, opens almost everything. About 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: close to Microsoft Office, but very new. About 800 MB from the AUR", get="Install", has="Installed",
-   printer="Printers", printers="Add and set up", backup="Backups", backups="Copy your own files to another disk or the network", night="Night light", nights="Warmer screen in the evening. Click the row to set a schedule", ready="All set", readys="Super opens the programs, Super + F1 shows all shortcuts"),
+   printer="Printers", printers="Add and set up", backup="Backups", backups="Copy your own files to another disk or the network", night="Night light", nights="Warmer screen in the evening. Click the row to set a schedule", ready="All set", updn="Calisto, programs and Flatpak", readys="Super opens the programs, Super + F1 shows all shortcuts"),
 }
 CUR = (os.environ.get("LANG") or "en")[:2]
 if CUR not in T: CUR = "en"
@@ -49,9 +50,10 @@ def follow_theme():
 
 class App(Adw.Application):
     def __init__(self):
-        super().__init__(application_id="org.calisto.welcome"); self.quiet = False
+        super().__init__(application_id="org.calisto.first" if "--first" in sys.argv else "org.calisto.welcome"); minimize.enable(self); self.quiet = False
 
     def do_activate(self):
+        if self.get_active_window(): return self.get_active_window().present()      # второй запуск поднимает готовое окно
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         css = Gtk.CssProvider()
         css.load_from_string("")
@@ -106,13 +108,12 @@ class App(Adw.Application):
         g2 = Adw.PreferencesGroup(); page.add(g2)
         if not LIVE:
             g2.add(self.row(t["boot"], t["boots"], "drive-harddisk-symbolic", "calisto-boot"))
-            g2.add(self.row(t["upd"], t["upds"], "software-update-available-symbolic", "calisto-update", "--window"))
+            g2.add(self.row(t["upd"], t["upds"] if os.path.exists("/usr/share/libalpm/scripts/snap-pac") else t["updn"], "software-update-available-symbolic", "calisto-update", "--window"))
         g2.add(self.row(t["more"], t["mores"], "preferences-system-symbolic", "dms", "ipc", "call", "settings", "focusOrToggle"))
         g2.add(self.row(t["store"], t["stores"], "system-software-install-symbolic", "bazaar"))
         g2.add(self.row(t["guide"], "", "help-browser-symbolic", "calisto-edit", "/usr/share/calisto/GUIDE.md"))
         show = Adw.SwitchRow(title=t["show"], active=not DONE.exists())
         show.connect("notify::active", lambda r, _: self.mark(not r.get_active())); g2.add(show)
-        self.mark(True); show.set_active(False)
         win.present()
 
     def lang(self, group, done):

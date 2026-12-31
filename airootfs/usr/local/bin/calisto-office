@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ставит офис на выбор: calisto-office libre | craft. С --window открывает окно терминала. --has libre|craft: установлен ли
-[[ $1 == --window ]] && exec kitty --title "Calisto Office" calisto-office "$2"
+[[ $1 == --window ]] && { source /usr/local/lib/calisto/update.sh; window "Calisto Office" calisto-office "$2"; }
 case $1 in
   --has) case $2 in libre) pacman -Q libreoffice-fresh;; craft) pacman -Q wordcraft-bin gridcraft-bin deckcraft-bin;; esac >/dev/null 2>&1; exit;;
   libre) p=(libreoffice-fresh); case ${LANG:0:2} in ru) p+=(libreoffice-fresh-ru hunspell-ru);; de) p+=(libreoffice-fresh-de hunspell-de hyphen-de);; *) p+=(hunspell-en_us);; esac;;
@@ -13,6 +13,7 @@ case ${LANG:0:2} in
   *)  ok="Done: the programs are in the menu." no="That did not work, code" close="Press Enter to close ";;
 esac
 # -Sy без обновления системы в Arch ломает программы, поэтому сразу -Syu
-yay -Syu --needed --noconfirm --answerdiff None --answerclean None --answerupgrade None --removemake "${p[@]}"; rc=$?
+source /usr/local/lib/calisto/update.sh
+upgrade --needed --noconfirm --answerdiff None --answerclean None --removemake "${p[@]}"; rc=$?
 ((rc == 0)) && echo -e "\n\e[1;32m$ok\e[0m" || echo -e "\n\e[1;31m$no $rc\e[0m"
 read -rp "$close"

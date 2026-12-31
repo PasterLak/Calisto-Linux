@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Экран входа Calisto: часы, карточка с паролем, раскладка, питание. Говорит с greetd через GREETD_SOCK. --demo: только показать."""
-import json, os, pwd, socket, struct, subprocess, sys, threading, time
+import json, os, pwd, re, socket, struct, subprocess, sys, threading, time
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
@@ -8,9 +8,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 DEMO = "--demo" in sys.argv
 SESSION = ["start-hyprland"]
 WALL = "/usr/share/backgrounds/calisto/calisto-12.jpg"
-T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user", "No answer, please try again"),
-     "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer", "Keine Antwort, bitte noch einmal"),
-     "ru": ("Пароль", "Неверный пароль", "Вход…", "Включён Caps Lock", "Перезагрузить", "Выключить", "Сон", "Другой пользователь", "Нет ответа, попробуй ещё раз")}
+T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user", "No answer, please try again", "Too many wrong passwords. Try again in {} min"),
+     "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer", "Keine Antwort, bitte noch einmal", "Zu viele falsche Passwörter. Wieder möglich in {} Min."),
+     "ru": ("Пароль", "Неверный пароль", "Вход…", "Включён Caps Lock", "Перезагрузить", "Выключить", "Сон", "Другой пользователь", "Нет ответа, попробуй ещё раз", "Слишком много ошибок. Вход снова откроется через {} мин")}
 t = T.get(os.environ.get("LANG", "en")[:2], T["en"])
 CSS = """
 window { background: #14141b; color: #e4e4ee; font-family: "Adwaita Sans"; }
@@ -56,15 +56,18 @@ class Greetd:
 def login(user, password):
     """None: вход выполнен, иначе текст ошибки."""
     if DEMO: time.sleep(1); return None if password == "demo" else t[1]
-    g = Greetd(); r = g.ask(type="create_session", username=user); sent = False
+    g = Greetd(); r = g.ask(type="create_session", username=user); sent = False; info = ""
     while r["type"] == "auth_message":
         secret = r["auth_message_type"] in ("secret", "visible")
         if secret and sent: break
+        if not secret: info += r["auth_message"] + "\n"      # так pam_faillock сообщает о блокировке и сроке
         r = g.ask(type="post_auth_message_response", response=password if secret else None); sent |= secret
     if r["type"] == "success": r = g.ask(type="start_session", cmd=SESSION, env=[])
     if r["type"] == "success": return None
     try: g.ask(type="cancel_session")
     except OSError: pass
+    wait = re.findall(r"\((\d+)", info)
+    if wait: return t[9].format(max(1, int(wait[-1])))
     return t[1] if r.get("error_type") == "auth_error" or r["type"] == "auth_message" else r.get("description", t[1])
 
 class App(Adw.Application):

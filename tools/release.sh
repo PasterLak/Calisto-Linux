@@ -23,4 +23,9 @@ cp /srv/aur/repo/calisto{,-icons,-qt-style,-hyprbars,-wallpapers}-[0-9]*.pkg.tar
 for f in *.zst; do gpg --batch --quiet --detach-sign "$f"; done
 repo-add -q --sign calisto.db.tar.gz ./*.zst
 for x in db files; do cp --remove-destination calisto.$x.tar.gz calisto.$x; cp --remove-destination calisto.$x.tar.gz.sig calisto.$x.sig; done; rm -f ./*.tar.gz ./*.tar.gz.sig ./*.old*
+# Тот же номер с другим содержимым системы не увидят: pacman сравнивает только номера. FORCE=1, если старый выпуск никуда не выкладывали
+sum() { bsdtar -xOf "$1" --exclude .BUILDINFO --exclude .PKGINFO --exclude .MTREE | sha256sum; }
+for f in *.zst; do
+  [[ ! -f $out/$f || -n ${FORCE:-} || $(sum "$f") == $(sum "$out/$f") ]] || { echo "СТОП: $f изменился, а номер прежний. Подними VERSION (или pkgrel в его PKGBUILD)."; exit 1; }
+done
 mkdir -p "$out"; rm -f "$out"/calisto*; cp ./* "$out/"; du -sh "$out"; ls "$out"

@@ -16,7 +16,7 @@ function M.toggle_tiling()
 end
 
 -- Диалоги всегда свободные, даже в режиме плитки
-for _, class in ipairs({ "org.calisto.welcome", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares" }) do
+for _, class in ipairs({ "org.calisto.welcome", "org.calisto.first", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares" }) do
 	hl.window_rule({ match = { class = "^(" .. class .. ")$" }, float = true, center = true })
 end
 hl.window_rule({ match = { title = "^(Picture-in-Picture|Bild-im-Bild|Картинка в картинке)$" }, float = true, pin = true })
@@ -145,25 +145,38 @@ local function hide(address)
 	hl.timer(function() hiding = hiding - 1 end, { timeout = 500, type = "oneshot" })
 end
 
--- Показать стол: прячет все окна стола, повторный вызов возвращает их
-local shown = {}
+-- Показать стол: прячет все окна стола, повторный вызов на том же столе возвращает их и прежнее активное окно
+local shown = {} -- номер стола: { адреса окон, focus = активное }
 function M.show_desktop()
 	local ws, back = hl.get_active_workspace(), false
 	if not ws then return end
-	for _, a in ipairs(shown) do
+	local old = shown[ws.id] or {}
+	shown[ws.id] = nil
+	for _, a in ipairs(old) do
 		local w = hl.get_window(a)
 		if w and w.workspace and w.workspace.name == "special:minimized" then
 			back = true
 			hl.dispatch(hl.dsp.window.move({ workspace = tostring(ws.id), follow = false, window = a }))
 		end
 	end
-	shown = {}
-	if back then return end
+	if back then
+		local a = old.focus and hl.get_window(old.focus) and old.focus or old[#old]
+		hl.timer(function() if hl.get_window(a) then hl.dispatch(hl.dsp.focus({ window = a })); hl.dispatch(hl.dsp.window.bring_to_top()) end end, { timeout = 60, type = "oneshot" })
+		return
+	end
+	local now, list = hl.get_active_window(), {}
 	for _, w in ipairs(hl.get_workspace_windows(ws)) do
 		if w.class == "org.calisto.apps" then hl.exec_cmd("calisto-apps") -- меню программ просто закрываем
-		elseif not w.pinned then shown[#shown + 1] = "address:" .. w.address end
+		elseif not w.pinned then list[#list + 1] = "address:" .. w.address end
 	end
-	for _, a in ipairs(shown) do hide(a) end
+	if now and now.address then list.focus = "address:" .. now.address end
+	if #list > 0 then shown[ws.id] = list end
+	for _, a in ipairs(list) do hide(a) end
+end
+
+-- Второй монитор. С одним экраном клавиши ничего не делают: столов должно быть три
+function M.second(action)
+	if #hl.get_monitors() > 1 then hl.dispatch(action) end
 end
 
 function M.minimize()

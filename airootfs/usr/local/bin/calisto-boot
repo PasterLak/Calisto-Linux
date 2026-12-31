@@ -64,6 +64,7 @@ if len(sys.argv) > 1:
 import gi, threading
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, GObject, Gtk
+sys.path.insert(0, "/usr/local/lib/calisto"); import minimize
 T = {"en": ("Boot Menu", "Drag to change the order. The marked system starts by itself.", "Waiting time, seconds", "Save", "Saved", "Could not save", "Could not read the boot menu"),
      "de": ("Startmenü", "Zum Sortieren ziehen. Das markierte System startet von selbst.", "Wartezeit in Sekunden", "Speichern", "Gespeichert", "Speichern fehlgeschlagen", "Startmenü konnte nicht gelesen werden"),
      "ru": ("Меню загрузки", "Перетащи, чтобы изменить порядок. Отмеченная система запускается сама.", "Время ожидания, секунд", "Сохранить", "Сохранено", "Не удалось сохранить", "Не удалось прочитать меню загрузки")}
@@ -71,7 +72,7 @@ t = T.get(os.environ.get("LANG", "en")[:2], T["en"])
 def root(*a, data=None): return subprocess.run(["pkexec", SELF, *a], input=data, capture_output=True, text=True)
 
 class App(Adw.Application):
-    def __init__(self): super().__init__(application_id="org.calisto.boot")
+    def __init__(self): super().__init__(application_id="org.calisto.boot"); minimize.enable(self)
     def do_activate(self):
         if self.get_active_window(): self.get_active_window().present(); return
         self.win = Adw.ApplicationWindow(application=self, title=t[0], default_width=560, default_height=560)

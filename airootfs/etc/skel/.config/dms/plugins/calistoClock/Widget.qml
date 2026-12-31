@@ -21,6 +21,17 @@ Item {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
+    // Числа берём раз в 12 с и загрузку округляем до 5 %: сама служба обновляется каждые 3 с, а любое изменение заново размывает стекло
+    property int cpu: 0
+    property int ram: 0
+    property int temp: 0
+    function sample() {
+        cpu = Math.round(DgopService.cpuUsage / 5) * 5;
+        ram = Math.round(DgopService.memoryUsage);
+        temp = Math.round(DgopService.cpuTemperature / 2) * 2;
+    }
+    Timer { interval: root.ram > 0 ? 12000 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
+
     // Без анимации и только целые числа: каждый кадр здесь заново размывает стекло, в простое это съедало треть ядра
     component Ring: Item {
         id: ring
@@ -75,10 +86,10 @@ Item {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 18 * root.u
-                Ring { label: "CPU"; value: Math.round(DgopService.cpuUsage) / 100; text: Math.round(DgopService.cpuUsage) + "%"; tint: Theme.primary }
-                Ring { label: "RAM"; value: Math.round(DgopService.memoryUsage) / 100; text: Math.round(DgopService.memoryUsage) + "%"; tint: Theme.secondary }
+                Ring { label: "CPU"; value: root.cpu / 100; text: root.cpu + "%"; tint: Theme.primary }
+                Ring { label: "RAM"; value: root.ram / 100; text: root.ram + "%"; tint: Theme.secondary }
                 Ring {
-                    readonly property real t: DgopService.cpuTemperature
+                    readonly property real t: root.temp
                     label: "Temp"; value: Math.round(t) / 100; text: t > 0 ? Math.round(t) + "°" : "–"
                     tint: t > 85 ? Theme.error : t > 70 ? Theme.warning : Theme.success
                 }
