@@ -1,11 +1,19 @@
 -- Гибрид: новые окна открываются свободными, Super+T раскладывает стол плиткой и обратно.
-local M = { floating = true }
+local MODE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr/" .. (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "") .. "/calisto-tiling"
+local saved = io.open(MODE)
+local M = { floating = not saved }
+if saved then saved:close() end
 
 local rule = hl.window_rule({ name = "calisto-float", match = { class = ".*" }, float = true })
+rule:set_enabled(M.floating)
 
 function M.toggle_tiling()
 	M.floating = not M.floating
 	rule:set_enabled(M.floating)
+	if M.floating then os.remove(MODE) else
+		local f = io.open(MODE, "w")
+		if f then f:close() end
+	end
 	local ws = hl.get_active_workspace()
 	if ws then
 		for _, w in ipairs(hl.get_workspace_windows(ws)) do
@@ -102,6 +110,15 @@ local function put(address, p)
 	hl.dispatch(hl.dsp.window.resize({ x = math.floor(p.w), y = math.floor(p.h), window = address }))
 	hl.dispatch(hl.dsp.window.move({ x = math.floor(p.x), y = math.floor(p.y), window = address }))
 end
+local function loosen(w, after)
+	local address, p = "address:" .. w.address, place(w)
+	hl.dispatch(hl.dsp.window.float({ action = "enable", window = address }))
+	hl.timer(function()
+		if not hl.get_window(address) then return end
+		put(address, p)
+		after()
+	end, { timeout = 60, type = "oneshot" })
+end
 local OTHER = { l = "r", r = "l" }
 local function next_cell(cell, d)
 	if not cell then return ({ l = { h = "l" }, r = { h = "r" }, u = { h = "f" } })[d] or "minimize" end
@@ -115,7 +132,10 @@ end
 function M.snap(direction, windows)
 	local w = hl.get_active_window()
 	if not (w and w.address and w.monitor) or w.pinned then return end
-	if not w.floating then return hl.dispatch(hl.dsp.window.move({ direction = direction })) end
+	if not w.floating then
+		if M.floating and (w.fullscreen or 0) == 0 then return loosen(w, function() M.snap(direction, windows) end) end
+		return hl.dispatch(hl.dsp.window.move({ direction = direction }))
+	end
 	local address = "address:" .. w.address
 	if (w.fullscreen or 0) ~= 0 then
 		if direction == "u" then return end
@@ -233,7 +253,27 @@ end
 
 local quiet_bind = hl.bind -- под другим именем, чтобы не попадало в шпаргалку Super+F1
 quiet_bind("mouse:272", function() M.on_desktop = not over_window() end, { non_consuming = true })
-hl.on("window.active", function(w) if w then M.on_desktop = false end end)
+hl.on("window.active", function(w)
+	if not w then return end
+	M.on_desktop = false
+	if not (w.address and w.workspace and w.mapped) or w.pinned then return end
+	local others, full = {}, false
+	for _, o in ipairs(hl.get_workspace_windows(w.workspace)) do
+		if o.address ~= w.address and o.floating and not o.pinned then
+			others[#others + 1] = o
+			full = full or (o.fullscreen or 0) ~= 0
+		end
+	end
+	if #others == 0 then return end
+	if (w.fullscreen or 0) ~= 0 then
+		table.sort(others, function(a, b) return (a.focus_history_id or 0) < (b.focus_history_id or 0) end)
+		for _, o in ipairs(others) do hl.dispatch(hl.dsp.window.alter_zorder({ mode = "bottom", window = "address:" .. o.address })) end
+	elseif not w.floating then
+		if M.floating then loosen(w, function() hl.dispatch(hl.dsp.window.bring_to_top()) end) end
+	elseif full then
+		hl.dispatch(hl.dsp.window.bring_to_top())
+	end
+end)
 -- Перетаскивание мышкой: hyprbars не отдаёт отпускание кнопки, поэтому смотрим на само окно.
 -- Стоит под панелью две проверки подряд, значит его отпустили там, возвращаем
 local last = {}
