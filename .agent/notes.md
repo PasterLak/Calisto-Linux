@@ -54,3 +54,13 @@
 - `test/apps.sh`: запускает все программы меню и ждёт их окна. Консольным программам нужен xdg-terminal-exec, GParted нужен xhost.
 - `dms ipc call control-center …` не работает: на панели нет штатной кнопки. Быстрые настройки: `dms ipc call widget toggle calistoNetwork` (так открывается любой наш плагин).
 - `test/apps.sh`: Камера сначала показывает окно разрешения портала, поэтому её FAIL ложный, проверяй отдельно.
+
+## Пакеты, обновления, установка (31.12.2026)
+- mkarchiso кладёт airootfs до пакетов, поэтому `build.sh` убирает из профиля всё, что входит в `calisto` (иначе «exists in filesystem»).
+- `/etc/skel` пакету не принадлежит: его каждый раз строит `system-setup` из `/usr/share/calisto/skel`. Чистая копия лежит в `~/.local/state/calisto/skel`, с ней `migrate.py` сравнивает файлы пользователя.
+- Без секции `[calisto]` в pacman.conf yay искал бы наши пакеты в AUR, поэтому `calisto-update` передаёт `--ignore`. Недоступный сервер останавливает всё обновление, как и любой другой репозиторий.
+- Шифрование: LUKS1 (GRUB не умеет Argon2), ключ в initramfs, `encrypt` в HOOKS и `cryptdevice` дописывает `calisto-postinstall`. Пароль у GRUB на английской раскладке.
+- Проверка обновления: копия src в `/srv/reltest`, номер выше, `tools/release.sh`, `python3 -m http.server 8700` в папке repo, в машине `calisto-update --server http://10.0.2.2:8700`.
+- В установщике после «Install» есть второй вопрос, клавиша Enter его не подтверждает: `v click .529 .565`.
+- Память ПК: машине хватает `MEM=3G` после установки; фоновые команды Claude Code при нехватке памяти убивает.
+- Снимок snap-pac «pre» содержит `/var/lib/pacman/db.lck`, поэтому `calisto-rollback` его удаляет.

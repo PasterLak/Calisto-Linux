@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Делает снимок основной системой. sudo calisto-rollback [номер]; без номера берёт снимок, с которого загружен компьютер.
 set -euo pipefail
-((EUID == 0)) || exec sudo "$0" "$@"
+((EUID == 0)) || exec sudo --preserve-env=LANG "$0" "$@"
+case ${LANG:0:2} in
+  ru) use="Команда: sudo calisto-rollback НОМЕР" none="Такого снимка нет:" ask="Система вернётся к этому снимку, /home останется как есть. Продолжить? [y/N] №" ok="Готово, перезагрузи компьютер. Прежняя система лежит в подтоме";;
+  de) use="Aufruf: sudo calisto-rollback NUMMER" none="Diesen Snapshot gibt es nicht:" ask="Das System kehrt zu diesem Snapshot zurück, /home bleibt. Weiter? [j/N] Nr." ok="Fertig, bitte neu starten. Das alte System liegt im Subvolume";;
+  *)  use="Usage: sudo calisto-rollback NUMBER" none="No such snapshot:" ask="The system returns to this snapshot, /home stays as it is. Continue? [y/N] no." ok="Done, please restart. The old system is in the subvolume";;
+esac
 n=${1:-$(sed -n 's/.*subvol=\/\?@snapshots\/\([0-9]*\)\/snapshot.*/\1/p' /proc/cmdline)}
-[[ $n =~ ^[0-9]+$ ]] || { snapper -c root list 2>/dev/null || ls /.snapshots; echo "Aufruf: sudo calisto-rollback NUMMER"; exit 1; }
+[[ $n =~ ^[0-9]+$ ]] || { snapper -c root list 2>/dev/null || ls /.snapshots; echo "$use"; exit 1; }
 dev=$(findmnt -no SOURCE /home | sed 's/\[.*//')
 m=$(mktemp -d); mount -o subvolid=5 "$dev" "$m"; trap 'umount "$m"; rmdir "$m"' EXIT
-[[ -d $m/@snapshots/$n/snapshot ]] || { echo "Snapshot $n gibt es nicht."; exit 1; }
-read -rp "Snapshot $n wird zum System. /home bleibt, wie es ist. Weiter? [j/N] " a; [[ $a == [jJyY] ]] || exit 1
+[[ -d $m/@snapshots/$n/snapshot ]] || { echo "$none $n"; exit 1; }
+read -rp "$ask $n: " a; [[ $a == [jJyYдД] ]] || exit 1
 old="@vor-rollback-$(date +%Y%m%d-%H%M%S)"
 mv "$m/@" "$m/$old"
 btrfs subvolume snapshot "$m/@snapshots/$n/snapshot" "$m/@" || { mv "$m/$old" "$m/@"; exit 1; }
-echo "Fertig, bitte neu starten. Das alte System liegt im Subvolume $old."
+rm -f "$m/@/var/lib/pacman/db.lck"     # снимок сделан посреди работы pacman: с этой блокировкой он больше ничего бы не поставил
+echo "$ok $old."
