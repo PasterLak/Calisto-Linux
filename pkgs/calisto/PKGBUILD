@@ -1,0 +1,25 @@
+# Рабочий стол Calisto: программы calisto-*, настройки, руководство. Исходники берёт tools/pkg.sh из airootfs по списку files.
+pkgname=calisto
+pkgver=$(cat VERSION)
+pkgrel=1
+pkgdesc="Calisto desktop: tools, settings and defaults"
+arch=(any)
+license=(GPL-3.0-or-later)
+# Новая программа, без которой стол не полный, дописывается сюда: так она приходит и с обновлением
+depends=(python python-gobject libadwaita gtksourceview5 hyprland dux-shell kitty fish pcmanfm-qt qt6ct xorg-xhost wf-recorder jq lua git
+         librsvg inter-font calisto-icons calisto-qt-style calisto-wallpapers calisto-hyprbars system-config-printer)
+optdepends=('pika-backup: backups' 'libva-intel-driver: video on older Intel graphics')
+install=calisto.install
+source=(files.tar)
+sha256sums=(SKIP)
+backup=(etc/firefox/policies/policies.json etc/gtk-3.0/settings.ini etc/mpv/mpv.conf etc/sysctl.d/90-calisto.conf etc/modprobe.d/calisto-nvidia.conf
+        etc/systemd/zram-generator.conf etc/systemd/resolved.conf.d/calisto.conf)
+noextract=(files.tar)
+package() {
+  tar -xf files.tar -C "$pkgdir" --no-same-owner
+  find "$pkgdir" -type d -exec chmod 755 {} +; find "$pkgdir" -type f -exec chmod 644 {} +
+  chmod 755 "$pkgdir"/usr/local/bin/* "$pkgdir"/usr/local/lib/calisto/system-setup
+  # отпечаток настроек: по нему вход в систему понимает, что пора перенести новое
+  (cd "$pkgdir/usr/share/calisto/skel" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16) > "$pkgdir/usr/share/calisto/skel.version"
+  echo "$pkgver" > "$pkgdir/usr/share/calisto/version"
+}

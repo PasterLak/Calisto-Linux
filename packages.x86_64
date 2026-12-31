@@ -161,3 +161,10 @@ wf-recorder
 librsvg
 calisto-icons
 calisto-qt-style
+
+# system-config-printer: принтеры, libva-intel-driver: видео на Intel до 2014 года, pika-backup: копии файлов
+system-config-printer
+libva-intel-driver
+pika-backup
+calisto
+calisto-wallpapers

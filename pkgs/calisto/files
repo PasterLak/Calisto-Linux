@@ -1,0 +1,24 @@
+# Что из airootfs входит в пакет calisto и обновляется вместе с ним. Строка с «-» исключает.
+# Остальное в airootfs относится только к образу: настройки машины и файлы пакетов Arch.
+usr/local/
+usr/share/applications/
+usr/share/calisto/
+usr/share/glib-2.0/
+usr/share/polkit-1/
+usr/share/xdg-desktop-portal/
+usr/share/libalpm/
+usr/share/pacman/
+etc/firefox/
+etc/gtk-3.0/
+etc/mpv/
+etc/xdg/
+etc/modprobe.d/
+etc/sysctl.d/
+etc/systemd/resolved.conf.d/
+etc/systemd/system/grub-btrfsd.service.d/
+etc/systemd/system-preset/
+etc/systemd/user/
+etc/systemd/zram-generator.conf
+- usr/local/bin/calisto-live
+- usr/local/bin/calisto-postinstall
+- usr/share/applications/calisto-install.desktop

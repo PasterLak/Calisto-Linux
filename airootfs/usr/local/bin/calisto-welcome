@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Окно приветствия Calisto: язык, обои, Wi-Fi, клавиши, обновление, магазин."""
-import json, locale, os, pathlib, subprocess
+"""Окно настроек Calisto. С --first мастер первого запуска: язык, сеть, вид, программы."""
+import json, locale, os, pathlib, subprocess, sys
 os.environ["GSK_RENDERER"] = "cairo"      # простому окну OpenGL не нужен: открывается в разы быстрее и меньше памяти
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
@@ -8,14 +8,27 @@ from gi.repository import Adw, Gdk, Gio, Gtk
 
 LIVE = os.path.isdir("/run/archiso")
 DONE = pathlib.Path.home() / ".config/calisto/welcome-done"
+FIRST = pathlib.Path.home() / ".config/calisto/first-done"
 LANGS = {"Deutsch": "de_DE.UTF-8", "Русский": "ru_RU.UTF-8", "English": "en_US.UTF-8"}
 T = {
  "de": dict(size="Größe des Panels", sizes=["Klein", "Normal", "Groß", "Sehr groß"], look="Aussehen", looks="Thema, Farben, Glas, Panel, Hintergrund", parts=["Farben", "Fenster", "Panel und Schreibtisch"], accent="Akzentfarbe", folders="Farbe der Ordner", icons="Symbole im Panel", iconss=["Farbig", "Akzentfarbe", "Schlicht"], hues=dict(auto="Wie das Thema", purple="Violett", blue="Blau", teal="Türkis", green="Grün", yellow="Gelb", orange="Orange", red="Rot", pink="Rosa", grey="Grau", steel="Stahlblau"), desk="Schreibtisch", desks="Hintergrund, Symbole, Uhr", power="Energie", ac="Leistung am Netzteil", bat="Leistung im Akkubetrieb", powers=["Nicht ändern", "Energiesparen", "Ausgewogen", "Höchstleistung"], title="Willkommen bei Calisto", sub="Ein paar Dinge für den Start", lang="Sprache", langs="Gilt nach dem nächsten Anmelden", wall="Hintergrundbild", net="WLAN und Netzwerk", keys="Tastenkürzel", keyss="Jederzeit mit Super + F1", upd="System aktualisieren", upds="Vorher entsteht ein Snapshot", store="Programme installieren", stores="Bazaar mit Flathub", guide="Anleitung", inst="Calisto installieren", insts="Auf diesen Computer", show="Beim Start zeigen", rnd="Zufällig", theme="Thema", themes="Farben, Symbole und Hintergrund", glass="Transparenz", glasses=["Stark", "Leicht", "Aus"], shape="Ecken", shapes=["Rund", "Leicht", "Eckig"], bar="Panel", bars=["Glasinseln", "Glasleiste", "Voll"], clock="Uhr auf dem Schreibtisch", clocks=["Ein", "Aus"], colors="Farben", colorss=["Gedämpft", "Kräftig"], boot="Startmenü", boots="Reihenfolge der Systeme", effects="Grafik", effectsub="Niedrig: ohne Transparenz, Schatten und Animationen", effectss=["Hoch", "Mittel", "Niedrig"], gbat="Grafik im Akkubetrieb", gbats="Am Netzteil kommt die vorige zurück", same="Nicht ändern", border="Fensterrahmen", borders=["Farbig", "Dünn", "Aus"], more="Alle Einstellungen", mores="Panel, Anzeige, Ton, Energie: Super + ,"),
  "ru": dict(size="Размер панели", sizes=["Маленькая", "Обычная", "Большая", "Очень большая"], look="Внешний вид", looks="Тема, цвета, стекло, панель, обои", parts=["Цвета", "Окна", "Панель и рабочий стол"], accent="Цвет акцента", folders="Цвет папок", icons="Значки на панели", iconss=["Разноцветные", "Цвет акцента", "Одноцветные"], hues=dict(auto="Как в теме", purple="Фиолетовый", blue="Синий", teal="Бирюзовый", green="Зелёный", yellow="Жёлтый", orange="Оранжевый", red="Красный", pink="Розовый", grey="Серый", steel="Стальной"), desk="Рабочий стол", desks="Обои, значки, часы", power="Питание", ac="Режим от розетки", bat="Режим от аккумулятора", powers=["Не менять", "Экономия", "Баланс", "Производительный"], title="Добро пожаловать в Calisto", sub="Несколько вещей для начала", lang="Язык", langs="Применится при следующем входе", wall="Обои", net="Wi-Fi и сеть", keys="Горячие клавиши", keyss="В любой момент: Super + F1", upd="Обновить систему", upds="Перед этим создаётся снимок", store="Установить программы", stores="Bazaar и Flathub", guide="Руководство", inst="Установить Calisto", insts="На этот компьютер", show="Показывать при запуске", rnd="Случайные", theme="Тема", themes="Цвета, иконки и обои", glass="Прозрачность", glasses=["Сильная", "Лёгкая", "Нет"], shape="Углы", shapes=["Круглые", "Мягкие", "Прямые"], bar="Панель", bars=["Стеклянные островки", "Стеклянная полоса", "Сплошная"], clock="Часы на столе", clocks=["Есть", "Нет"], colors="Цвета", colorss=["Приглушённые", "Яркие"], boot="Меню загрузки", boots="Порядок систем", effects="Графика", effectsub="Низкая: без прозрачности, теней и анимаций", effectss=["Высокая", "Средняя", "Низкая"], gbat="Графика от аккумулятора", gbats="От розетки вернётся прежняя", same="Не менять", border="Обводка окон", borders=["Цветная", "Тонкая", "Нет"], more="Все настройки", mores="Панель, экран, звук, питание: Super + ,"),
  "en": dict(size="Panel size", sizes=["Small", "Normal", "Large", "Extra large"], look="Appearance", looks="Theme, colors, glass, panel, wallpaper", parts=["Colors", "Windows", "Panel and desktop"], accent="Accent color", folders="Folder color", icons="Panel icons", iconss=["Colorful", "Accent color", "Plain"], hues=dict(auto="From theme", purple="Purple", blue="Blue", teal="Teal", green="Green", yellow="Yellow", orange="Orange", red="Red", pink="Pink", grey="Grey", steel="Steel blue"), desk="Desktop", desks="Wallpaper, icons, clock", power="Power", ac="Mode when plugged in", bat="Mode on battery", powers=["Do not change", "Power saver", "Balanced", "Performance"], title="Welcome to Calisto", sub="A few things to get started", lang="Language", langs="Applies after the next login", wall="Wallpaper", net="Wi-Fi and network", keys="Keyboard shortcuts", keyss="Any time with Super + F1", upd="Update system", upds="A snapshot is taken first", store="Install apps", stores="Bazaar with Flathub", guide="Guide", inst="Install Calisto", insts="On this computer", show="Show at startup", rnd="Random", theme="Theme", themes="Colors, icons and wallpaper", glass="Transparency", glasses=["Strong", "Soft", "Off"], shape="Corners", shapes=["Round", "Soft", "Square"], bar="Panel", bars=["Glass islands", "Glass strip", "Solid"], clock="Desktop clock", clocks=["On", "Off"], colors="Colors", colorss=["Muted", "Vivid"], boot="Boot menu", boots="Order of the systems", effects="Graphics", effectsub="Low: no transparency, shadows or animations", effectss=["High", "Medium", "Low"], gbat="Graphics on battery", gbats="The previous level returns when plugged in", same="Do not change", border="Window border", borders=["Color", "Thin", "Off"], more="All settings", mores="Panel, display, sound, power: Super + ,"),
 }
+MORE = {
+ "de": dict(next="Weiter", finish="Fertig", first="Schritt {} von {}", netq="Mit dem Internet verbinden", netok="Verbunden", netno="Noch nicht verbunden", netopen="Netze anzeigen", lookq="So soll es aussehen", apps="Programme und Geräte", appsq="Was wird noch gebraucht?", appsqs="Alles lässt sich später in den Calisto-Einstellungen nachholen",
+   office="Office", offices="Word, Excel und PowerPoint öffnen", libre="LibreOffice", libres="Bewährt, öffnet fast alles. Etwa 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: nah an Microsoft Office, aber sehr neu. Etwa 800 MB aus dem AUR", get="Installieren", has="Installiert",
+   printer="Drucker", printers="Hinzufügen und einstellen", backup="Datensicherung", backups="Eigene Dateien auf eine andere Platte oder ins Netz sichern", night="Nachtlicht", nights="Wärmeres Bild am Abend. Klick auf die Zeile öffnet den Zeitplan", ready="Alles bereit", readys="Super öffnet die Programme, Super + F1 zeigt alle Tastenkürzel"),
+ "ru": dict(next="Далее", finish="Готово", first="Шаг {} из {}", netq="Подключение к интернету", netok="Подключено", netno="Пока не подключено", netopen="Показать сети", lookq="Как всё будет выглядеть", apps="Программы и устройства", appsq="Что ещё понадобится?", appsqs="Всё это можно поставить и позже в настройках Calisto",
+   office="Офис", offices="Открывать Word, Excel и PowerPoint", libre="LibreOffice", libres="Проверенный, открывает почти всё. Около 500 МБ", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: похожи на Microsoft Office, но совсем новые. Около 800 МБ из AUR", get="Установить", has="Установлен",
+   printer="Принтеры", printers="Добавить и настроить", backup="Резервные копии", backups="Копия своих файлов на другой диск или в сеть", night="Ночной свет", nights="Тёплый экран вечером. Нажмите на строку, чтобы задать расписание", ready="Всё готово", readys="Super открывает программы, Super + F1 показывает все клавиши"),
+ "en": dict(next="Next", finish="Done", first="Step {} of {}", netq="Connect to the internet", netok="Connected", netno="Not connected yet", netopen="Show networks", lookq="Choose the look", apps="Programs and devices", appsq="What else do you need?", appsqs="You can also do this later in the Calisto settings",
+   office="Office", offices="Open Word, Excel and PowerPoint files", libre="LibreOffice", libres="Proven, opens almost everything. About 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: close to Microsoft Office, but very new. About 800 MB from the AUR", get="Install", has="Installed",
+   printer="Printers", printers="Add and set up", backup="Backups", backups="Copy your own files to another disk or the network", night="Night light", nights="Warmer screen in the evening. Click the row to set a schedule", ready="All set", readys="Super opens the programs, Super + F1 shows all shortcuts"),
+}
 CUR = (os.environ.get("LANG") or "en")[:2]
-t = T.get(CUR, T["en"])
+if CUR not in T: CUR = "en"
+t = {**T[CUR], **MORE[CUR]}
 
 def run(*cmd):
     subprocess.Popen(cmd, env={k: v for k, v in os.environ.items() if k != "GSK_RENDERER"}, start_new_session=True)
@@ -44,6 +57,7 @@ class App(Adw.Application):
         css.load_from_string("")
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 700)
         self.theme = follow_theme()
+        if "--first" in sys.argv: return self.first()
         win = Adw.ApplicationWindow(application=self, title="Calisto", default_width=620, default_height=min(820, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60))
         view = Adw.ToolbarView(); view.add_top_bar(Adw.HeaderBar())
         page = Adw.PreferencesPage(); view.set_content(page); self.nav = Adw.NavigationView(); self.nav.add(Adw.NavigationPage(child=view, title="Calisto")); win.set_content(self.nav)
@@ -59,13 +73,7 @@ class App(Adw.Application):
         if LIVE:
             r = self.row(t["inst"], t["insts"], "drive-harddisk-symbolic", "sudo", "-E", "calamares")
             r.connect("activated", lambda *_: win.close()); g.add(r)
-        names = list(LANGS)
-        lang = Adw.ComboRow(title=t["lang"], subtitle=t["langs"], model=Gtk.StringList.new(names))
-        lang.add_prefix(Gtk.Image.new_from_icon_name("preferences-desktop-locale-symbolic"))
-        for i, n in enumerate(names):
-            if LANGS[n].startswith(CUR): lang.set_selected(i)
-        lang.connect("notify::selected", lambda r, _: set_lang(LANGS[names[r.get_selected()]]))
-        g.add(lang)
+        self.lang(g, set_lang)
         themes = [l.split("\t") for l in subprocess.run(["calisto-theme", "--list"], capture_output=True, text=True).stdout.splitlines()]
         try: now = json.loads((pathlib.Path.home() / ".config/calisto/theme.json").read_text())
         except (OSError, ValueError): now = {}
@@ -80,6 +88,7 @@ class App(Adw.Application):
             except (OSError, ValueError, KeyError): return
             if v in fx and fxrow.get_selected() != fx.index(v): self.quiet = True; fxrow.set_selected(fx.index(v)); self.quiet = False
         self.watch = Gio.File.new_for_path(str(pathlib.Path.home() / ".config/calisto/theme.json")).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES); self.watch.connect("changed", fresh)
+        g.add(self.night())
         g.add(self.row(t["net"], "", "network-wireless-symbolic", "dms", "ipc", "call", "widget", "toggle", "calistoNetwork"))
         g.add(self.row(t["keys"], t["keyss"], "input-keyboard-symbolic", "dms", "ipc", "call", "keybinds", "toggle", "hyprland"))
 
@@ -88,6 +97,12 @@ class App(Adw.Application):
             self.combo(p, t[name], "", icon, t["powers"], ["", "0", "1", "2"], dms.get(k, ""), lambda v, k=k: run("dms", "ipc", "call", "settings", "set", k, v))
         self.combo(p, t["gbat"], t["gbats"], "battery-symbolic", [t["same"], *t["effectss"]], ["same", *fx], now.get("battery", "same"), lambda v: run("calisto-theme", "--battery", v))
 
+        if not LIVE:
+            a = Adw.PreferencesGroup(title=t["apps"]); page.add(a)
+            o = Adw.ActionRow(title=t["office"], subtitle=t["offices"], activatable=True); o.add_prefix(Gtk.Image.new_from_icon_name("x-office-document-symbolic")); o.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            o.connect("activated", lambda *_: self.nav.push(self.office())); a.add(o)
+            a.add(self.row(t["printer"], t["printers"], "printer-symbolic", "system-config-printer"))
+            a.add(self.row(t["backup"], t["backups"], "drive-multidisk-symbolic", "pika-backup"))
         g2 = Adw.PreferencesGroup(); page.add(g2)
         if not LIVE:
             g2.add(self.row(t["boot"], t["boots"], "drive-harddisk-symbolic", "calisto-boot"))
@@ -99,6 +114,73 @@ class App(Adw.Application):
         show.connect("notify::active", lambda r, _: self.mark(not r.get_active())); g2.add(show)
         self.mark(True); show.set_active(False)
         win.present()
+
+    def lang(self, group, done):
+        names = list(LANGS); r = Adw.ComboRow(title=t["lang"], subtitle=t["langs"], model=Gtk.StringList.new(names)); r.add_prefix(Gtk.Image.new_from_icon_name("preferences-desktop-locale-symbolic"))
+        r.set_selected(next(i for i, n in enumerate(names) if LANGS[n].startswith(CUR)))
+        r.connect("notify::selected", lambda r, _: done(LANGS[names[r.get_selected()]])); group.add(r)
+
+    def night(self):
+        """Переключатель ночного света. Расписание есть в настройках оболочки, туда ведёт сама строка."""
+        r = self.row(t["night"], t["nights"], "night-light-symbolic", "dms", "ipc", "call", "settings", "openWith", "display_gamma"); s = Gtk.Switch(valign=Gtk.Align.CENTER); r.add_suffix(s)
+        try: s.set_active("Night mode: enabled" in subprocess.run(["dms", "ipc", "call", "night", "status"], capture_output=True, text=True, timeout=2).stdout)
+        except (OSError, subprocess.TimeoutExpired): pass
+        s.connect("notify::active", lambda s, _: run("dms", "ipc", "call", "night", "enable" if s.get_active() else "disable")); return r
+
+    def offices(self, group):
+        """Офис на выбор. Установку показывает терминал; вернулись в окно, и кнопка знает, что получилось."""
+        rows = {}
+        for k in ("libre", "craft"):
+            r = Adw.ActionRow(title=t[k], subtitle=t[k + "s"]); r.add_prefix(Gtk.Image.new_from_icon_name("x-office-document-symbolic"))
+            b = Gtk.Button(valign=Gtk.Align.CENTER); b.connect("clicked", lambda _, k=k: run("calisto-office", "--window", k)); r.add_suffix(b); group.add(r); rows[k] = b
+        def fresh(*_):
+            for k, b in rows.items():
+                has = subprocess.run(["calisto-office", "--has", k]).returncode == 0; b.set_label(t["has" if has else "get"]); b.set_sensitive(not has)
+        fresh(); self.get_active_window() and self.get_active_window().connect("notify::is-active", fresh); return fresh
+
+    def office(self):
+        page = Adw.PreferencesPage(); view = Adw.ToolbarView(content=page); view.add_top_bar(Adw.HeaderBar()); g = Adw.PreferencesGroup(description=t["offices"]); page.add(g); self.offices(g)
+        return Adw.NavigationPage(child=view, title=t["office"])
+
+    def first(self):
+        """Мастер первого запуска. Каждый шаг можно пропустить, закрытое окно больше не появится."""
+        FIRST.parent.mkdir(parents=True, exist_ok=True); FIRST.touch(); self.mark(True)
+        try: now = json.loads((pathlib.Path.home() / ".config/calisto/theme.json").read_text())
+        except (OSError, ValueError): now = {}
+        net = Gio.NetworkMonitor.get_default(); online = net.get_network_available()
+        steps = ["lang", *([] if online else ["net"]), "look", "apps"]
+        win = Adw.ApplicationWindow(application=self, title="Calisto", default_width=620, default_height=min(640, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60))
+        nav = Adw.NavigationView(); win.set_content(nav)
+
+        def language(code):     # окно сразу начинается заново на выбранном языке
+            set_lang(code); os.execvpe(sys.argv[0], sys.argv, {**os.environ, "LANG": code})
+
+        def page(i):
+            k = steps[i]; pp = Adw.PreferencesPage(); view = Adw.ToolbarView(content=pp); view.add_top_bar(Adw.HeaderBar()); last = i == len(steps) - 1
+            title, sub, icon = dict(lang=(t["title"], t["sub"], None), net=(t["netq"], "", "network-wireless-symbolic"), look=(t["lookq"], "", "preferences-desktop-appearance-symbolic"),
+                                    apps=(t["ready"], t["readys"], "emblem-ok-symbolic") if LIVE else (t["appsq"], t["appsqs"], "system-software-install-symbolic"))[k]
+            head = Adw.PreferencesGroup(); box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); head.add(box); pp.add(head)
+            img = Gtk.Image.new_from_icon_name(icon) if icon else Gtk.Image.new_from_file("/usr/share/calisto/logo.png"); img.set_pixel_size(64 if icon else 88); box.append(img)
+            for text, cls in ((title, "title-1"), (sub, "dim-label")):
+                if text: l = Gtk.Label(label=text, wrap=True, justify=Gtk.Justification.CENTER); l.add_css_class(cls); box.append(l)
+            g = Adw.PreferencesGroup(); pp.add(g)
+            if k == "lang": self.lang(g, language)
+            elif k == "net":
+                r = self.row(t["netopen"], "", "network-wireless-symbolic", "dms", "ipc", "call", "widget", "toggle", "calistoNetwork"); g.add(r)
+                show = lambda *_: r.set_subtitle(t["netok" if net.get_network_available() else "netno"]); show(); net.connect("network-changed", show)
+            elif k == "look":
+                themes = [l.split("\t") for l in subprocess.run(["calisto-theme", "--list"], capture_output=True, text=True).stdout.splitlines()]
+                self.combo(g, t["theme"], t["themes"], "preferences-desktop-appearance-symbolic", [n for _, n in themes], [x for x, _ in themes], now.get("theme"), lambda v: run("calisto-theme", v))
+                self.combo(g, t["effects"], t["effectsub"], "video-display-symbolic", t["effectss"], ["full", "light", "off"], now.get("effects", "full"), lambda v: run("calisto-theme", "--effects", v))
+                self.combo(g, t["size"], "", "view-fullscreen-symbolic", t["sizes"], ["small", "normal", "large", "huge"], now.get("size"), lambda v: run("calisto-theme", "--size", v))
+            elif LIVE:
+                r = self.row(t["inst"], t["insts"], "drive-harddisk-symbolic", "sudo", "-E", "calamares"); r.connect("activated", lambda *_: win.close()); g.add(r)
+            else:
+                self.offices(g); g.add(self.row(t["printer"], t["printers"], "printer-symbolic", "system-config-printer")); g.add(self.row(t["store"], t["stores"], "system-software-install-symbolic", "bazaar"))
+            bar = Gtk.CenterBox(margin_top=10, margin_bottom=14, margin_start=18, margin_end=18); n = Gtk.Label(label=t["first"].format(i + 1, len(steps))); n.add_css_class("dim-label"); bar.set_start_widget(n)
+            b = Gtk.Button(label=t["finish" if last else "next"]); b.add_css_class("suggested-action"); b.add_css_class("pill"); b.connect("clicked", lambda *_: win.close() if last else nav.push(page(i + 1))); bar.set_end_widget(b)
+            view.add_bottom_bar(bar); p = Adw.NavigationPage(child=view, title="Calisto"); p.connect("shown", lambda *_: b.grab_focus()); return p
+        nav.add(page(0)); win.present()
 
     def look(self, themes, now):
         """Всё про стиль на одной странице. Значения перечитываются при каждом открытии."""

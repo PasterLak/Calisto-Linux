@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = etc/grub.d/*
+
+[Action]
+Description = Calisto boot menu entries...
+When = PostTransaction
+Exec = /usr/local/lib/calisto/system-setup --grub

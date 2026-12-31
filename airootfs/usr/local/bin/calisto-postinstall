@@ -2,12 +2,8 @@
 # Вызывает установщик внутри новой системы: превращает копию живого образа в обычную установку.
 set -x
 export SNAP_PAC_SKIP=y
-# 1. Раскладка, выбранная при установке
-L=$(sed -n 's/.*"XkbLayout" *"\([a-z,]*\)".*/\1/p' /etc/X11/xorg.conf.d/00-keyboard.conf 2>/dev/null | cut -d, -f1)
-if [[ -n $L && $L != de && $L != ru ]]; then
-  sed -i "s/kb_layout = \"de,ru\"/kb_layout = \"$L,de,ru\"/" /etc/skel/.config/hypr/hyprland.lua
-  sed -i "s/XKB_DEFAULT_LAYOUT=de,ru/XKB_DEFAULT_LAYOUT=$L,de,ru/" /etc/greetd/config.toml
-fi
+# 1. Настройки новых пользователей с раскладкой, выбранной при установке
+/usr/local/lib/calisto/system-setup
 # Ядро. Calamares распаковывает образ через rsync -S, и у vmlinuz в конце появляется дырка (sparse):
 # с ней GRUB на Btrfs не читает файл. Исправляем сам исходный файл, ведь hooks pacman копируют в /boot именно его.
 # Только dd: cat, cp и install на Btrfs копируют файл вместе с дыркой.
@@ -45,6 +41,15 @@ if ! systemd-detect-virt -q; then   # настоящий компьютер: д�
 fi
 # 4. Ядро и образ загрузки; последний hook нужен для запуска со снимков
 sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck grub-btrfs-overlayfs)/' /etc/mkinitcpio.conf
+# Шифрование: GRUB спрашивает пароль, дальше диск открывает ключ из initramfs (его кладёт модуль luksbootkeyfile), второй раз пароль не нужен
+root=$(findmnt -no SOURCE / | sed 's/\[.*//')
+if [[ $(lsblk -no TYPE "$root" | head -1) == crypt ]]; then
+  part=$(cryptsetup status "${root##*/}" | awk '$1 == "device:" {print $2}'); uuid=$(cryptsetup luksUUID "$part")
+  sed -i 's/ block filesystems/ block encrypt filesystems/' /etc/mkinitcpio.conf
+  [[ -f /crypto_keyfile.bin ]] && { chmod 000 /crypto_keyfile.bin; sed -i 's|^FILES=.*|FILES=(/crypto_keyfile.bin)|' /etc/mkinitcpio.conf; }
+  sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"cryptdevice=UUID=$uuid:${root##*/}:allow-discards\"|" /etc/default/grub
+  echo GRUB_ENABLE_CRYPTODISK=y >> /etc/default/grub
+fi
 mkinitcpio -P
 # 5. Снимки работают только на Btrfs
 if [[ $(findmnt -no FSTYPE /) == btrfs ]]; then
@@ -63,7 +68,7 @@ fi
 rm -f /usr/local/bin/calisto-postinstall
 kernels
 # Тема GRUB: тоже через dd, чтобы не было дырок
-(cd /usr/share/calisto/grub && find . -type f | while read -r f; do mkdir -p "/boot/grub/themes/calisto/${f%/*}"; dd if="$f" of="/boot/grub/themes/calisto/$f" bs=1M status=none; done)
+/usr/local/lib/calisto/system-setup --boot
 sync
 # Проверка: файлы на месте и ядро без дырок, иначе установщик покажет ошибку
 python3 - <<'PY'

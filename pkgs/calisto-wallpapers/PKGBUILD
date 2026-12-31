@@ -1,0 +1,14 @@
+# Обои отдельно: они большие и меняются редко
+pkgname=calisto-wallpapers
+pkgver=1
+pkgrel=1
+pkgdesc="Wallpapers of Calisto"
+arch=(any)
+license=(CC-BY-SA-4.0)
+source=(files.tar)
+sha256sums=(SKIP)
+noextract=(files.tar)
+package() {
+  tar -xf files.tar -C "$pkgdir" --no-same-owner
+  find "$pkgdir" -type d -exec chmod 755 {} +; find "$pkgdir" -type f -exec chmod 644 {} +
+}

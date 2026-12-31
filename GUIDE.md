@@ -9,6 +9,9 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 3. Загрузись, проверь Wi-Fi, звук и экран. До запуска установщика на диск ничего не пишется.
 4. На столе открой «Calisto installieren». Язык по умолчанию немецкий, русский выбирается на первой странице.
 5. Страница с дисками: «Festplatte löschen» стирает весь диск. Файловую систему оставь Btrfs, иначе не будет снимков.
+6. Там же можно отметить «System verschlüsseln» (шифрование): без пароля диск не прочитать. Пароль спрашивает ещё меню загрузки, до выбора системы. Раскладка там **английская**, а проверка на старом ноутбуке занимает до минуты. Забытый пароль восстановить нельзя.
+
+При первом входе откроется мастер: язык, интернет, вид, офис и принтеры. Любой шаг можно пропустить, всё это есть и в Calisto Settings.
 
 Живая система входит сама: пользователь `live`, без пароля. В установленную систему он не попадает.
 Если экран чёрный, выбери в меню загрузки «einfache Grafik».
@@ -100,7 +103,9 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 
 | Команда | Что делает |
 |---|---|
-| `calisto-update` | обновляет Arch, AUR, Flatpak и плагин окон |
+| `calisto-update` | обновляет Calisto, Arch, AUR, Flatpak и плагин окон |
+| `calisto-update --server АДРЕС` | откуда брать обновления Calisto (`https://…`, `file:///папка`, `off`) |
+| `calisto-office libre` или `craft` | ставит LibreOffice или ArtCraft Office |
 | `calisto-rollback [номер]` | делает снимок основной системой |
 | `calisto-plugins` | пересобирает кнопки окон под новую версию Hyprland |
 | `calisto-wallpaper random` | случайные обои |
@@ -119,7 +124,17 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 
 **Фото:** стрелки листают папку, колесо приближает, двойной щелчок 1:1, R повернуть, F весь экран, Delete в корзину, Ctrl+C копировать.
 
+**Офис** в образ не входит, выбирается в Calisto Settings: LibreOffice проверенный и открывает почти всё; ArtCraft Office (WordCraft, GridCraft, DeckCraft) похож на Microsoft Office, но появился недавно, важные документы держи в копии. Можно поставить оба.
+
+**Принтеры** и **резервные копии** (Pika Backup) открываются оттуда же. **Ночной свет:** переключатель в Calisto Settings, строка рядом с ним открывает расписание, клавиши Super+Shift+N.
+
 Поставить ещё: **Bazaar** (Flatpak с Flathub), `sudo pacman -S имя` (Arch), `yay -S имя` (AUR).
+
+## Обновления Calisto
+
+Программы и настройки Calisto это обычные пакеты (`calisto`, `calisto-wallpapers`, `calisto-icons`, `calisto-qt-style`, `calisto-hyprbars`), их ставит `calisto-update`. Принимаются только пакеты с подписью Calisto.
+
+Твои настройки при этом не теряются. При следующем входе в систему сравниваются старая версия, твоя и новая: чего ты не менял, обновляется, что менял, остаётся твоим. Прежние файлы лежат в `~/.local/state/calisto/backup` (пять последних обновлений).
 
 ## Снимки и откат
 
@@ -132,7 +147,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 
 ## Драйверы и исправления
 
-- **Видео:** AMD и Intel (Mesa, Vulkan, ускорение видео). NVIDIA: открытый драйвер лежит на образе, установщик ставит его сам, если видит карту GTX 16xx, RTX 20xx или новее. Более старые карты работают на nouveau.
+- **Видео:** AMD и Intel (Mesa, Vulkan, ускорение видео, для Intel до 2014 года отдельный драйвер). NVIDIA: открытый драйвер лежит на образе, установщик ставит его сам, если видит карту GTX 16xx, RTX 20xx или новее. Более старые карты работают на nouveau.
 - **Процессор:** обновления микрокода AMD и Intel.
 - **Wi-Fi, Bluetooth, звук:** полный `linux-firmware`, `sof-firmware`, PipeWire.
 - **Виртуалки:** VMware, VirtualBox, QEMU.
@@ -151,7 +166,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 | Нет кнопок на окнах после обновления | `calisto-plugins`, затем войти заново. Если версия слишком новая, подождать пару дней |
 | Ошибка в конфиге Hyprland | проверь свой `user.lua`, затем `hyprctl reload` |
 | Пропала панель | Super+Enter, потом `dms restart` |
-| Вернуть настройки Calisto | образцы лежат в `/etc/skel/.config` |
+| Вернуть настройки Calisto | образцы лежат в `/etc/skel/.config`, прежние твои в `~/.local/state/calisto/backup` |
 | Файлы `.pacnew` после обновления | `sudo pacdiff` |
 
 ## Как пересобрать образ
@@ -161,6 +176,8 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
     wsl -d calisto-build -u root -- bash /mnt/p/Linux/Calisto/src/build.sh
 
 - `packages.x86_64`: список программ.
+- `pkgs/calisto`: пакет со всем своим; `VERSION`: его номер.
+- `tools/release.sh`: подписанный репозиторий обновлений в `P:\Linux\Calisto\repo`.
 - `airootfs/etc/skel`: настройки нового пользователя.
 - `airootfs/etc/calamares`: установщик.
 - `airootfs/usr/local/bin/calisto-postinstall`: последние шаги установки, в том числе NVIDIA.

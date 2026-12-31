@@ -10,12 +10,14 @@ mounts() { awk -v p="$w/" 'index($2, p) == 1 {print $2}' /proc/mounts | sort -r;
 for m in $(mounts); do umount "$m" || umount -l "$m"; done
 [[ -z $(mounts) ]] || { echo "Не размонтировано: $(mounts)"; exit 1; }
 mkdir -p $w; rm -rf $w/profile $w/work $w/out
+# Свои программы и настройки идут в образ пакетом calisto: так установленная система получает их обновления
+bash "$src/tools/pkg.sh" calisto & a=$!; bash "$src/tools/pkg.sh" calisto-wallpapers & b=$!; wait $a; wait $b
 rm -f $repo/*-debug-*.pkg.tar.zst $repo/calisto.db* $repo/calisto.files*
 repo-add -q $repo/calisto.db.tar.gz $repo/*.pkg.tar.zst
 mkdir $w/profile; rsync -a --exclude .git --exclude .agent --exclude AGENTS.md --exclude CLAUDE.md --exclude tools --exclude test --exclude pkgs "$src/" $w/profile/
 cd $w/profile
+for p in calisto calisto-wallpapers; do bash "$src/tools/files.sh" $p | (cd airootfs && xargs -d '\n' rm -f); done; rm -rf airootfs/etc/skel; find airootfs -type d -empty -delete
 find . -type d -exec chmod 755 {} +; find . -type f -exec chmod 644 {} +; chmod 755 airootfs/usr/local/bin/*
-install -Dm644 "$src/GUIDE.md" airootfs/usr/share/calisto/GUIDE.md
 rm -f airootfs/etc/calamares/.keep
 ln -sf /run/systemd/resolve/stub-resolv.conf airootfs/etc/resolv.conf
 mkdir -p airootfs/opt/calisto/nvidia $w/nvidia; cp -l $w/nvidia/* airootfs/opt/calisto/nvidia/ 2>/dev/null || true
@@ -23,6 +25,7 @@ pacman -Sy >/dev/null
 if ! mkarchiso -v -w $w/work -o $w/out . >$log 2>&1; then grep -iE 'error|failed|conflict|not found' $log | head -20; tail -8 $log; exit 1; fi
 cp -n $w/work/x86_64/airootfs/opt/calisto/nvidia/*.zst $w/nvidia/ 2>/dev/null || true
 iso=$(ls $w/out/*.iso)
+[[ -n ${CALISTO_ZSTD:-} ]] && { echo "Черновик: $iso"; exit 0; }     # черновик не затирает готовый образ и не ждёт копирования
 cp "$iso" "$dst/"; cp "$src/GUIDE.md" "$dst/GUIDE.md"
 (cd "$dst" && sha256sum "$(basename "$iso")" > "$(basename "$iso").sha256")
 ls -lh "$iso" | awk '{print "OK", $5, $9}'

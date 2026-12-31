@@ -12,8 +12,9 @@ Calisto это образ Arch Linux: Hyprland (конфиг на Lua) + DankMat
 | Клавиши | `airootfs/etc/skel/.config/hypr/dms/binds.lua` |
 | Цвета всего | `calisto-theme`: одна палитра пишет файлы для оболочки, GTK, Qt, терминала |
 | Свои пакеты | `pkgs/` (значки, стиль меню Qt, кнопки окон, установщик) |
+| Обновления | `airootfs` делится на две части: список `pkgs/calisto/files` входит в пакет `calisto` и обновляется у пользователя, остальное только в образе. После установки и обновления работает `usr/local/lib/calisto/system-setup`, настройки пользователя переносит `migrate.py` |
 | Программы образа | `packages.x86_64`; шаги сборки `airootfs/root/customize_airootfs.sh` |
-| Описание для пользователя | `GUIDE.md` (копия в `airootfs/usr/share/calisto/`, держать одинаковыми) |
+| Описание для пользователя | `GUIDE.md` (в пакет копирует `tools/pkg.sh`) |
 
 ## Команды
 
@@ -21,16 +22,19 @@ Calisto это образ Arch Linux: Hyprland (конфиг на Lua) + DankMat
 
 | Задача | Команда (WSL `calisto-build`, root, папка `/mnt/p/Linux/Calisto/src`) |
 |---|---|
-| Быстрая проверка логики | `python test/apps_test.py` (можно в Windows) |
+| Быстрая проверка логики | `python test/apps_test.py`, `python test/migrate_test.py` (можно в Windows) |
+| Выпуск обновления | поднять `VERSION`, `bash tools/release.sh`: подписанный репозиторий в `../repo`. На сервер выкладывать только по просьбе |
 | Тестовая машина | `python3 test/vm.py start ISO`, `up`, затем `shot`, `key`, `click`, `drag`, `sh` |
 | Положить правки в машину без сборки ISO | `bash test/push.sh [пакет…]` |
 | Собрать пакет | `bash tools/pkg.sh ИМЯ`, журнал `/srv/ИМЯ.log` |
-| Собрать ISO | `bash build.sh`, журнал `/srv/build.log` |
+| Собрать ISO | `bash build.sh`, журнал `/srv/build.log`. `CALISTO_ZSTD=3` черновик: быстрее и не затирает готовый образ |
 
 ## Правила
 
 - Правку сначала проверяй через `test/push.sh` и снимок экрана, ISO собирай один раз в конце.
 - Окно `Calisto test.cmd` и диск `/srv/vm/user.qcow2` принадлежат пользователю. Проверяй только через `vm.py`: у него другой диск.
+- Новая программа, нужная столу: `depends` в `pkgs/calisto/PKGBUILD` (придёт с обновлением) и `packages.x86_64`. Новый файл вне папок из `pkgs/calisto/files` в обновление не попадёт.
+- `../signing` это ключ подписи: не показывать, не копировать в git, не выкладывать.
 - Не правь файлы пакетов Arch в образе: обновление их затрёт. Меняй через настройки, плагин или свой пакет.
 - Новый текст в окнах добавляй сразу на de, ru и en. Новую клавишу или окно вноси в `GUIDE.md`.
 - Коммить только свои файлы и только когда просят.

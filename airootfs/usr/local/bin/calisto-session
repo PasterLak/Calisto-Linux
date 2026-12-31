@@ -3,6 +3,8 @@
 dbus-update-activation-environment --systemd --all
 systemctl --user start calisto-session.target
 xdg-user-dirs-update
+# Новое из обновления Calisto: переносим в настройки до запуска оболочки
+cmp -s ~/.local/state/calisto/version /usr/share/calisto/skel.version || python3 /usr/local/lib/calisto/migrate.py
 mkdir -p -m 700 ~/.local/share/Trash/{files,info}    # значок корзины на панели следит за этой папкой
 # Заготовки для «Создать» в меню стола и файлов. Копируются один раз: удалённые не возвращаются
 templates=$(xdg-user-dir TEMPLATES)
@@ -14,5 +16,6 @@ calisto-desktop &
 calisto-apps --gapplication-service &
 calisto-power &
 dms run &
-[[ -f ~/.config/calisto/welcome-done ]] || { sleep 4; calisto-welcome; } &
+if [[ ! -f ~/.config/calisto/first-done ]]; then { sleep 4; calisto-welcome --first; } &
+elif [[ ! -f ~/.config/calisto/welcome-done ]]; then { sleep 4; calisto-welcome; } & fi
 wait

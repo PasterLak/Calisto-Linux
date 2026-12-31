@@ -8,3 +8,6 @@ monospace-font-name='JetBrainsMono Nerd Font 11'
 
 [org.gnome.desktop.wm.preferences]
 button-layout=':minimize,maximize,close'
+
+[io.github.celluloid-player.Celluloid]
+mpv-options='hwdec=auto-safe'

@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
-# Обновление: снимок до и после делает snap-pac, затем pacman, AUR, Flatpak и плагин окон.
+# Обновление: снимок до и после делает snap-pac, затем Calisto, Arch, AUR, Flatpak и плагин окон.
+# calisto-update --server АДРЕС   откуда брать обновления Calisto: https://… или file:///папка; off убирает
 [[ $1 == --window ]] && exec kitty --title "Calisto Update" calisto-update
+if [[ $1 == --server ]]; then
+  [[ $2 == off || $2 =~ ^(https?|file)://[^[:space:]]+$ ]] || { echo "calisto-update --server https://… | file:///… | off"; exit 1; }
+  sudo bash -s -- "$2" <<'S'
+    sed -i '/^\[calisto\]$/,/^$/d' /etc/pacman.conf
+    [[ $1 == off ]] || printf '\n[calisto]\nSigLevel = Required\nServer = %s\n\n' "$1" >> /etc/pacman.conf
+S
+  exit
+fi
 case ${LANG:0:2} in
   ru) offline="Нет интернета. Подключитесь к сети: значок Wi-Fi на панели. Обновление начнётся само, Ctrl+C отменяет."
+      own="Сервер обновлений Calisto не задан: обновятся только программы, а не сам рабочий стол."
+      again="Рабочий стол обновлён. Новое появится после выхода из системы и входа."
+      done="Готово." fail="pacman или yay сообщили об ошибке" conf="Новые версии системных настроек" close="Enter закрывает окно "
       live="Это live-система с флешки: обновления лежат в памяти и пропадут после перезагрузки. Всё равно обновить? [y/N] ";;
   de) offline="Kein Internet. Bitte verbinden: WLAN-Symbol im Panel. Das Update startet dann von selbst, Strg+C bricht ab."
+      own="Kein Update-Server für Calisto eingetragen: Nur Programme werden aktualisiert, nicht der Schreibtisch selbst."
+      again="Der Schreibtisch wurde aktualisiert. Neues erscheint nach dem Ab- und Anmelden."
+      done="Fertig." fail="pacman oder yay meldet einen Fehler" conf="Neue Versionen von Systemdateien" close="Enter schließt das Fenster "
       live="Das ist das Live-System vom Stick: Updates liegen im Arbeitsspeicher und sind nach dem Neustart weg. Trotzdem? [y/N] ";;
   *)  offline="No internet. Please connect: Wi-Fi icon on the panel. The update then starts by itself, Ctrl+C cancels."
+      own="No update server for Calisto is set: only programs are updated, not the desktop itself."
+      again="The desktop was updated. Log out and in to see what is new."
+      done="Done." fail="pacman or yay reported an error" conf="New versions of system settings" close="Press Enter to close "
       live="This is the live system from the stick: updates stay in memory and are gone after a restart. Update anyway? [y/N] ";;
 esac
 if [[ -d /run/archiso ]]; then read -rp "$live" a; [[ $a == [yYдД]* ]] || exit 0; fi
@@ -15,10 +33,17 @@ if ! online; then
   echo -e "\e[1;33m$offline\e[0m"; dms ipc call widget toggle calistoNetwork >/dev/null 2>&1
   until online; do sleep 2; done
 fi
+skel=/usr/share/calisto/skel.version; before=$(cat $skel 2>/dev/null); skip=()
+if ! grep -q '^\[calisto\]' /etc/pacman.conf; then
+  echo -e "\e[2m$own\e[0m"
+  # без своего сервера yay искал бы пакеты с такими именами в AUR, а там их может выложить кто угодно
+  skip=(--ignore "$(pacman -Qq | grep -E '^calisto(-|$)' | paste -sd,)")
+fi
 echo -e "\e[1;34m:: System and AUR\e[0m"
-yay -Syu --answerupgrade None; rc=$?
+yay -Syu --answerupgrade None "${skip[@]}"; rc=$?
 if command -v flatpak >/dev/null; then echo -e "\e[1;34m:: Flatpak\e[0m"; flatpak update; fi
 calisto-plugins --if-needed
-n=$(pacdiff -o 2>/dev/null | wc -l); (( n )) && echo "New config files: $n (view: sudo pacdiff)"
-((rc == 0)) && echo -e "\n\e[1;32mDone.\e[0m" || echo -e "\n\e[1;31mpacman/yay reported an error (code $rc).\e[0m"
-read -rp "Press Enter to close "
+n=$(pacdiff -o 2>/dev/null | wc -l); (( n )) && echo "$conf: $n (sudo pacdiff)"
+[[ $before == $(cat $skel 2>/dev/null) ]] || echo -e "\e[1;33m$again\e[0m"
+((rc == 0)) && echo -e "\n\e[1;32m$done\e[0m" || echo -e "\n\e[1;31m$fail ($rc)\e[0m"
+read -rp "$close"

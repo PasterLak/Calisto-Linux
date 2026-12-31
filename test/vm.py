@@ -41,7 +41,7 @@ if c == "start":
         if os.path.exists(p): os.unlink(p)
     if not os.path.exists(f"{D}/disk.qcow2"): subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", f"{D}/disk.qcow2", "40G"], check=True)
     if not os.path.exists(f"{D}/vars.fd"): subprocess.run(["cp", "/usr/share/edk2/x64/OVMF_VARS.4m.fd", f"{D}/vars.fd"], check=True)
-    q = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", os.environ.get("CPUS", "6"), "-m", "5G", "-display", "none", "-daemonize", "-pidfile", f"{D}/pid",
+    q = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", os.environ.get("CPUS", "6"), "-m", os.environ.get("MEM", "5G"), "-display", "none", "-daemonize", "-pidfile", f"{D}/pid",
          "-device", "virtio-vga,xres=%s,yres=%s" % tuple(os.environ.get("RES", "1600x900").split("x")), "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
          "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{QMP},server,nowait", "-device", "virtio-serial",
          "-chardev", f"socket,path={GA},server=on,wait=off,id=ga", "-device", "virtserialport,chardev=ga,name=org.qemu.guest_agent.0",
