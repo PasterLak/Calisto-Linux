@@ -29,6 +29,9 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | Super+Space | one window: free or tiled |
 | Super+C, Super+Q or Alt+F4 | close the window |
 | Super+F, Super+Shift+F | maximize, full screen |
+| Super+←, → | window to the left or right edge, as in Windows. The opposite arrow brings it back |
+| Super+↑, ↓ | window over the whole desktop, back to its size, minimize. At an edge: top or bottom corner |
+| Super+Alt+arrows | go to the window next to it |
 | Super+Shift+←, → | window to the left or right half of the screen |
 | Super+Shift+↑, ↓ | window over the whole desktop, back to the old size. In tiling mode all four swap windows |
 | Super+M, Super+Shift+M | minimize, bring back |

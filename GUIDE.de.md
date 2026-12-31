@@ -29,6 +29,9 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | Super+Leertaste | ein Fenster: frei oder gekachelt |
 | Super+C, Super+Q oder Alt+F4 | Fenster schließen |
 | Super+F, Super+Umschalt+F | maximieren, Vollbild |
+| Super+←, → | Fenster an den linken oder rechten Rand, wie in Windows. Der Pfeil zurück holt es wieder |
+| Super+↑, ↓ | Fenster über den ganzen Schreibtisch, alte Größe, minimieren. Am Rand: obere oder untere Ecke |
+| Super+Alt+Pfeile | zum Fenster daneben wechseln |
 | Super+Umschalt+←, → | Fenster auf die linke oder rechte Bildschirmhälfte |
 | Super+Umschalt+↑, ↓ | Fenster über den ganzen Schreibtisch, zurück zur alten Größe. Beim Kacheln tauschen alle vier die Fenster |
 | Super+M, Super+Umschalt+M | minimieren, zurückholen |

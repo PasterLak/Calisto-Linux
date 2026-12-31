@@ -16,6 +16,8 @@ TEXT = {
   "Fullscreen": ("Vollbild", "На весь экран"), "Minimize": ("Minimieren", "Свернуть"), "Bring back minimized window": ("Minimiertes Fenster zurückholen", "Вернуть свёрнутое окно"), "Show desktop": ("Schreibtisch zeigen", "Показать рабочий стол"),
   "Move window": ("Fenster verschieben", "Двигать окно"), "Resize window": ("Fenstergröße ändern", "Менять размер окна"), "Next window": ("Nächstes Fenster", "Следующее окно"),
   "Focus left": ("Fenster links wählen", "Перейти к окну слева"), "Focus right": ("Fenster rechts wählen", "Перейти к окну справа"), "Focus up": ("Fenster oben wählen", "Перейти к окну сверху"), "Focus down": ("Fenster unten wählen", "Перейти к окну снизу"),
+  "Window left": ("Fenster nach links", "Окно влево"), "Window right": ("Fenster nach rechts", "Окно вправо"), "Window up: whole desktop or top corner": ("Fenster nach oben: ganz oder obere Ecke", "Окно вверх: весь стол или верхний угол"),
+  "Window down: smaller, bottom corner, minimize": ("Fenster nach unten: kleiner, untere Ecke, minimieren", "Окно вниз: меньше, нижний угол, свернуть"),
   "Window to the left half": ("Fenster auf die linke Hälfte", "Окно на левую половину"), "Window to the right half": ("Fenster auf die rechte Hälfte", "Окно на правую половину"),
   "Window over the whole desktop": ("Fenster über den ganzen Schreibtisch", "Окно на весь стол"), "Window back to its size": ("Fenster in alter Größe", "Вернуть прежний размер")},
  "desks": {

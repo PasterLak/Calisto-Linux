@@ -102,7 +102,17 @@ local function put(address, p)
 	hl.dispatch(hl.dsp.window.resize({ x = math.floor(p.w), y = math.floor(p.h), window = address }))
 	hl.dispatch(hl.dsp.window.move({ x = math.floor(p.x), y = math.floor(p.y), window = address }))
 end
-function M.snap(direction)
+local OTHER = { l = "r", r = "l" }
+local function next_cell(cell, d)
+	if not cell then return ({ l = { h = "l" }, r = { h = "r" }, u = { h = "f" } })[d] or "minimize" end
+	if cell.h == "f" then return d == "u" and "stay" or d == "d" and "restore" or { h = d } end
+	if d == cell.h then return "stay" end
+	if d == OTHER[cell.h] then return cell.v and { h = d, v = cell.v } or "restore" end
+	if d == "u" then return cell.v == "t" and { h = "f" } or { h = cell.h, v = not cell.v and "t" or nil } end
+	return cell.v == "b" and "minimize" or { h = cell.h, v = not cell.v and "b" or nil }
+end
+
+function M.snap(direction, windows)
 	local w = hl.get_active_window()
 	if not (w and w.address and w.monitor) or w.pinned then return end
 	if not w.floating then return hl.dispatch(hl.dsp.window.move({ direction = direction })) end
@@ -111,22 +121,30 @@ function M.snap(direction)
 		if direction == "u" then return end
 		hl.dispatch(hl.dsp.window.fullscreen({ mode = w.fullscreen == 1 and "maximized" or "fullscreen", action = "toggle" }))
 		if direction == "d" then return end
-		return hl.timer(function() M.snap(direction) end, { timeout = 60, type = "oneshot" })
+		return hl.timer(function() M.snap(direction, windows) end, { timeout = 60, type = "oneshot" })
 	end
 	local s = snapped[w.address]
-	if direction == "d" then
+	local cell = { h = direction == "u" and "f" or direction }
+	if windows then
+		cell = next_cell(s and (not s.now or same(s.now, place(w))) and s.cell or nil, direction)
+		if cell == "stay" then return end
+		if cell == "minimize" then return M.minimize() end
+	end
+	if cell == "restore" or not windows and direction == "d" then
 		if s then put(address, s.before); snapped[w.address] = nil; fit_later(address, 200, true) end
 		return
 	end
-	if not (s and same(s.now, place(w))) then s = { before = place(w) }; snapped[w.address] = s end -- после мышки прежнее место уже другое
+	if not (s and (not s.now or same(s.now, place(w)))) then s = { before = place(w) }; snapped[w.address] = s end -- после мышки прежнее место уже другое
 	local m, r = w.monitor, w.monitor.reserved
 	local left, right = m.x + r.left + 11, m.x + m.width / m.scale - r.right - 11
 	local top, bottom = m.y + r.top + EDGE + (has_bar(w.class) and 36 or 0), m.y + m.height / m.scale - r.bottom - 11
 	local half = math.floor((right - left - 11) / 2)
-	put(address, { x = direction == "r" and right - half or left, y = top, w = direction == "u" and right - left or half, h = bottom - top })
+	local tall = math.floor((bottom - top - 11 - (has_bar(w.class) and 36 or 0)) / 2)
+	s.cell, s.now = cell, nil
+	put(address, { x = cell.h == "r" and right - half or left, y = cell.v == "b" and bottom - tall or top, w = cell.h == "f" and right - left or half, h = cell.v and tall or bottom - top })
 	-- у программы может быть свой наименьший размер: возвращаем её на экран и запоминаем, что вышло
 	fit_later(address, 120, true)
-	hl.timer(function() local now = hl.get_window(address); if now and snapped[w.address] == s then s.now = place(now) end end, { timeout = 250, type = "oneshot" })
+	hl.timer(function() local now = hl.get_window(address); if now and snapped[w.address] == s and s.cell == cell then s.now = place(now) end end, { timeout = 250, type = "oneshot" })
 end
 hl.on("window.close", function(w) if w and w.address then snapped[w.address] = nil end end)
 
