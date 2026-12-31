@@ -1,4 +1,6 @@
 {
+  "density": "dense",
+  "fontScale": 0.9,
   "currentThemeName": "custom",
   "currentThemeCategory": "custom",
   "customThemeFile": "/usr/share/calisto/catppuccin-mocha.json",
@@ -86,6 +88,8 @@
       ],
       "spacing": 0,
       "innerPadding": 6,
+      "widgetPadding": 8,
+      "fontScale": 1.1,
       "followInterfaceStyle": false,
       "transparency": 0.55,
       "widgetFollowInterfaceStyle": false,

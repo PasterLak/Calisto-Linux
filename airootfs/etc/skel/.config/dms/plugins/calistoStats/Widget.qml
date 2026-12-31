@@ -41,4 +41,9 @@ Pill {
             StyledText { text: root.memText; color: Theme.widgetTextColor; font.pixelSize: root.textSize }
         }
     }
+    Binding {
+        target: PopoutService.dankDashPopout; property: "popupWidth"
+        value: PopoutService.dankDashPopout ? Math.round(PopoutService.dankDashPopout.panelWidthFor(6) * 0.84) : 0
+        when: PopoutService.dankDashPopout !== null && !PopoutService.dankDashPopout.editMode
+    }
 }
