@@ -14,3 +14,5 @@ case $MODE in
 esac
 sleep 2; v shot part; n
 v click .345 .19; sleep .5; v type tester; v click .345 .43; v type test; v click .47 .43; v type test; sleep 1; n; v shot sum
+# START=1 сразу запускает установку: у установщика два вопроса, второй подтверждается мышкой
+[ -z "${START:-}" ] || { n; sleep 3; v click .529 .565; sleep 4; v shot inst; }

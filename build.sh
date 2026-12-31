@@ -26,7 +26,9 @@ if ! mkarchiso -v -w $w/work -o $w/out . >$log 2>&1; then grep -iE 'error|failed
 cp -n $w/work/x86_64/airootfs/opt/calisto/nvidia/*.zst $w/nvidia/ 2>/dev/null || true
 iso=$(ls $w/out/*.iso)
 [[ -n ${CALISTO_ZSTD:-} ]] && { echo "Черновик: $iso"; exit 0; }     # черновик не затирает готовый образ и не ждёт копирования
-cp "$iso" "$dst/"; cp "$src/GUIDE.md" "$dst/GUIDE.md"
-(cd "$dst" && sha256sum "$(basename "$iso")" > "$(basename "$iso").sha256")
+# сумма считается по ходу копирования: читать 3 ГБ обратно с диска Windows долго. Копию проверяет запись на флешку
+n=$(basename "$iso"); s=$(tee "$dst/$n" < "$iso" | sha256sum); echo "${s%% *}  $n" > "$dst/$n.sha256"
+[[ $(stat -c %s "$dst/$n") == $(stat -c %s "$iso") ]] || { echo "Копия образа неполная"; exit 1; }
+cp "$src/GUIDE.md" "$dst/GUIDE.md"
 ls -lh "$iso" | awk '{print "OK", $5, $9}'
 grep -iE 'warning|error' $log | grep -viE 'deprecated|xattr' | sort | uniq -c | sort -rn | head -8 || true
