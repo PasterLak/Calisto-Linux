@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Редактор Calisto: прозрачное окно для текста и кода. calisto-edit [ФАЙЛ ...]
+Ctrl+S сохранить, Ctrl+Shift+S сохранить как, Ctrl+O открыть, Ctrl+N новый, Ctrl+W закрыть вкладку, Ctrl+F найти, Ctrl+H заменить, Ctrl+G к строке, Ctrl+колесо размер."""
+import os, pathlib, sys
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); gi.require_version("GtkSource", "5")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, GtkSource
+
+OWN = pathlib.Path.home() / ".config/calisto"
+T = {
+ "de": dict(new="Unbenannt", find="Suchen", repl="Ersetzen durch", one="Ersetzen", all="Alle", save="Speichern", saveas="Speichern unter …", open="Öffnen", drop="Verwerfen", cancel="Abbrechen", ask="Änderungen speichern?", askb="„{}“ wurde geändert.", err="Fehler", changed="Die Datei wurde außerhalb geändert. Neu laden?", reload="Neu laden", over="Überschreiben", plain="Text", go="Zeile"),
+ "ru": dict(new="Без имени", find="Найти", repl="Заменить на", one="Заменить", all="Все", save="Сохранить", saveas="Сохранить как…", open="Открыть", drop="Не сохранять", cancel="Отмена", ask="Сохранить изменения?", askb="Файл «{}» изменён.", err="Ошибка", changed="Файл изменён другой программой.", reload="Загрузить заново", over="Записать поверх", plain="Текст", go="Строка"),
+ "en": dict(new="Untitled", find="Find", repl="Replace with", one="Replace", all="All", save="Save", saveas="Save as…", open="Open", drop="Discard", cancel="Cancel", ask="Save changes?", askb="“{}” has been changed.", err="Error", changed="The file was changed by another program.", reload="Reload", over="Overwrite", plain="Text", go="Line"),
+}
+t = T.get((os.environ.get("LANG") or "en")[:2], T["en"])
+CSS = """
+.edit textview, .edit textview text, .edit textview gutter, .edit scrolledwindow, .edit tabbar, .edit tabbar .box { background: none; box-shadow: none; }
+.edit textview { font-family: "JetBrainsMono Nerd Font"; font-size: %dpt; }
+.edit textview gutter { padding-right: 6px; }
+.edit .status { padding: 6px 14px 10px; font-family: "JetBrainsMono Nerd Font"; font-size: 10pt; }
+.edit .pill { border-radius: 99px; padding: 2px 12px; background: alpha(currentColor, .09); }
+.edit .pill.name { background: var(--accent-bg-color); color: var(--accent-fg-color); font-weight: bold; }
+.edit .pill.git { color: var(--calisto-green); }
+.edit .pill.dirty { color: var(--calisto-yellow); }
+.edit .tools { padding: 6px 12px; }
+"""
+
+def follow_theme(done):
+    """Перекрашивает открытое окно, когда calisto-theme меняет цвета."""
+    f = Gio.File.new_for_path(str(pathlib.Path.home() / ".config/gtk-4.0/colors.css")); p = Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, 850)
+    def load(): f.query_exists() and p.load_from_file(f); done()
+    load(); m = f.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES); m.connect("changed", lambda *_: GLib.timeout_add(200, lambda: load() and False)); return m
+
+def branch(path):
+    """Ветка git без запуска git."""
+    for d in pathlib.Path(path).parents:
+        try: h = (d / ".git/HEAD").read_text().strip()
+        except OSError: continue
+        return h.removeprefix("ref: refs/heads/") if h.startswith("ref:") else h[:8]
+    return ""
+
+class Doc(Gtk.ScrolledWindow):
+    """Один файл: вкладка."""
+    def __init__(self, win, path=None):
+        super().__init__(vexpand=True, hexpand=True); self.win = win; self.file = GtkSource.File(); self.loading = False
+        self.buf = GtkSource.Buffer(); self.view = v = GtkSource.View(buffer=self.buf, monospace=True, show_line_numbers=True, highlight_current_line=True, auto_indent=True, insert_spaces_instead_of_tabs=True, tab_width=4, smart_backspace=True, left_margin=8, right_margin=16, top_margin=8, bottom_margin=240)
+        v.get_space_drawer().set_enable_matrix(False); self.set_child(v); self.buf.set_highlight_matching_brackets(True); self.scheme()
+        self.search = GtkSource.SearchContext.new(self.buf, GtkSource.SearchSettings(wrap_around=True)); self.search.set_highlight(True); self.search.connect("notify::occurrences-count", lambda *_: win.count())
+        self.buf.connect("modified-changed", lambda *_: win.refresh()); self.buf.connect("notify::cursor-position", lambda *_: win.refresh())
+        if path: self.load(path)
+        else: self.language()
+
+    def scheme(self):
+        m = GtkSource.StyleSchemeManager(); m.prepend_search_path(str(OWN / "editor")); self.buf.set_style_scheme(m.get_scheme("calisto") or m.get_scheme("Adwaita-dark"))
+
+    @property
+    def path(self): f = self.file.get_location(); return f.get_path() if f else None
+    @property
+    def name(self): return os.path.basename(self.path) if self.path else t["new"]
+    def fresh(self): return not self.path and not self.buf.get_modified() and not self.buf.get_char_count()
+
+    def language(self):
+        l = None
+        if self.path:
+            head = self.buf.get_text(self.buf.get_start_iter(), self.buf.get_iter_at_offset(200), True)
+            l = GtkSource.LanguageManager.get_default().guess_language(self.path, Gio.content_type_guess(self.path, head.encode())[0])
+        self.buf.set_language(l)
+        if l and l.get_id() in ("makefile", "go"): self.view.set_insert_spaces_instead_of_tabs(False)
+        self.view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR if not l or l.get_id() in ("markdown", "html", "latex") else Gtk.WrapMode.NONE)
+
+    def load(self, path):
+        self.file.set_location(Gio.File.new_for_path(path)); self.git = branch(path)
+        if not os.path.exists(path): self.language(); return       # новый файл с заданным именем
+        self.loading = True; self.view.set_editable(False)
+        def done(l, r):
+            self.loading = False
+            try: l.load_finish(r)
+            except GLib.Error as e:                                # не прочитался: правка запрещена, чтобы не записать пустоту поверх
+                self.file.set_location(None); self.view.set_editable(True); self.buf.set_modified(False); self.win.say(e.message); self.win.refresh(); return
+            self.view.set_editable(os.access(path, os.W_OK)); self.buf.set_modified(False); self.buf.place_cursor(self.buf.get_start_iter()); self.language(); self.win.refresh(); self.win.focus_text()
+        GtkSource.FileLoader.new(self.buf, self.file).load_async(GLib.PRIORITY_DEFAULT, None, None, None, done)
+
+    def save(self, then=None, force=False, to=None):
+        """then(True) вызывается только после настоящей записи."""
+        if self.loading: return
+        if not to and not self.path: return self.save_as(then)
+        s = GtkSource.FileSaver.new_with_target(self.buf, self.file, Gio.File.new_for_path(to)) if to else GtkSource.FileSaver.new(self.buf, self.file)
+        if force: s.set_flags(GtkSource.FileSaverFlags.IGNORE_MODIFICATION_TIME)
+        def done(s, r):
+            try: s.save_finish(r)
+            except GLib.Error as e:
+                if e.matches(GtkSource.file_saver_error_quark(), GtkSource.FileSaverError.EXTERNALLY_MODIFIED): return self.win.ask(t["changed"], self.name, [("cancel", t["cancel"]), ("reload", t["reload"]), ("over", t["over"])], lambda a: self.load(self.path) if a == "reload" else self.save(then, True) if a == "over" else None)
+                return self.win.say(e.message)
+            self.buf.set_modified(False); self.git = branch(self.path); self.view.set_editable(True); self.language(); self.win.refresh(); then and then()
+        s.save_async(GLib.PRIORITY_DEFAULT, None, None, None, done)
+
+    def save_as(self, then=None):
+        d = Gtk.FileDialog(title=t["saveas"], initial_name=self.name if self.path else t["new"] + ".txt")
+        if self.path: d.set_initial_folder(Gio.File.new_for_path(os.path.dirname(self.path)))
+        def done(d, r):
+            try: f = d.save_finish(r).get_path()
+            except GLib.Error: return                              # отменили
+            self.save(then, to=f)
+        d.save(self.win, None, done)
+
+class Win(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Editor", default_width=980, default_height=min(700, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60)); self.add_css_class("edit"); self.closing = False
+        self.tabs = Adw.TabView(); bar = Adw.TabBar(view=self.tabs, autohide=False, expand_tabs=False); head = Adw.HeaderBar(title_widget=bar)
+        for icon, tip, f in (("document-open-symbolic", t["open"], self.open_dialog), ("tab-new-symbolic", t["new"], lambda: self.add())):
+            b = Gtk.Button(icon_name=icon, tooltip_text=tip); b.connect("clicked", lambda _, f=f: f()); head.pack_start(b)
+        b = Gtk.Button(icon_name="document-save-symbolic", tooltip_text=t["save"]); b.connect("clicked", lambda *_: self.doc and self.doc.save()); head.pack_end(b)
+        self.tools = Gtk.Revealer(child=self.find_bar()); self.status = Gtk.Box(spacing=8); self.status.add_css_class("status")
+        self.pills = {}
+        for k in ("name", "git", "dirty", "gap", "lang", "enc", "pos", "part"):
+            l = Gtk.Label(hexpand=k == "gap", ellipsize=3 if k == "name" else 0); self.pills[k] = l; self.status.append(l)
+            if k != "gap": l.add_css_class("pill"); l.add_css_class(k)
+        self.toast = Adw.ToastOverlay(child=self.tabs); view = Adw.ToolbarView(content=self.toast); view.add_top_bar(head); view.add_top_bar(self.tools); view.add_bottom_bar(self.status); self.set_content(view)
+        self.tabs.connect("close-page", self.close_page); self.tabs.connect("notify::selected-page", lambda *_: (self.refresh(), GLib.idle_add(self.focus_text))); self.connect("close-request", self.close_all)
+        k = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE); k.connect("key-pressed", self.key); self.add_controller(k)
+        d = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY); d.set_propagation_phase(Gtk.PropagationPhase.CAPTURE); d.connect("drop", lambda _, v, x, y: [self.open(f.get_path()) for f in v.get_files() if f.get_path()] and True); self.add_controller(d)
+        z = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL, propagation_phase=Gtk.PropagationPhase.CAPTURE); z.connect("scroll", self.zoom); self.add_controller(z)
+
+    @property
+    def doc(self): p = self.tabs.get_selected_page(); return p.get_child() if p else None
+    def docs(self): return [self.tabs.get_nth_page(i).get_child() for i in range(self.tabs.get_n_pages())]
+
+    def add(self, path=None):
+        d = Doc(self, path); self.tabs.set_selected_page(self.tabs.append(d)); self.refresh(); d.view.grab_focus(); return d
+
+    def open(self, path):
+        path = os.path.abspath(path)
+        for d in self.docs():
+            if d.path and os.path.realpath(d.path) == os.path.realpath(path): return self.tabs.set_selected_page(self.tabs.get_page(d))
+        old = self.doc; self.add(path)
+        if old and old.fresh(): self.tabs.close_page(self.tabs.get_page(old))
+
+    def focus_text(self):           # печатать можно сразу после открытия и смены вкладки
+        if self.doc and not self.tools.get_reveal_child(): self.doc.view.grab_focus()
+        return False
+
+    def open_dialog(self):
+        d = Gtk.FileDialog(title=t["open"])
+        if self.doc and self.doc.path: d.set_initial_folder(Gio.File.new_for_path(os.path.dirname(self.doc.path)))
+        def done(d, r):
+            try: files = d.open_multiple_finish(r)
+            except GLib.Error: return
+            for f in files: self.open(f.get_path())
+        d.open_multiple(self, None, done)
+
+    def refresh(self):
+        for d in self.docs():
+            p = self.tabs.get_page(d); p.set_title(("● " if d.buf.get_modified() else "") + d.name); p.set_tooltip(d.path or "")
+        d = self.doc
+        if not d: return
+        i = d.buf.get_iter_at_mark(d.buf.get_insert()); n = d.buf.get_line_count(); l = d.buf.get_language(); e = d.file.get_encoding(); g = getattr(d, "git", "")
+        for k, v in dict(name=d.name, git=" " + g if g else "", dirty="●" if d.buf.get_modified() else "", lang=l.get_name() if l else t["plain"], enc=e.get_charset() if e else "UTF-8", pos=f"{i.get_line() + 1}:{i.get_line_offset() + 1}", part=f"{round(100 * (i.get_line() + 1) / n)}%").items():
+            self.pills[k].set_text(v); self.pills[k].set_visible(bool(v))
+        self.set_title(d.name)
+
+    def say(self, text): self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=6))
+
+    def ask(self, title, body, buttons, f):
+        a = Adw.AlertDialog(heading=title, body=body, close_response="cancel")
+        for k, n in buttons: a.add_response(k, n)
+        for k, look in (("save", Adw.ResponseAppearance.SUGGESTED), ("drop", Adw.ResponseAppearance.DESTRUCTIVE), ("over", Adw.ResponseAppearance.DESTRUCTIVE)):
+            if a.has_response(k): a.set_response_appearance(k, look)
+        a.connect("response", lambda _, r: f(r)); a.present(self)
+
+    def close_page(self, _, page):
+        d = page.get_child()
+        def end(ok):
+            self.tabs.close_page_finish(page, ok)
+            if ok and not self.tabs.get_n_pages(): self.closing = True; self.close()
+            elif ok and self.closing: self.close()
+            elif not ok: self.closing = False
+        if not d.buf.get_modified(): GLib.idle_add(end, True); return True
+        self.tabs.set_selected_page(page); answered = []
+        def reply(r):
+            answered.append(r)
+            if r == "drop": end(True)
+            elif r == "save": end(False); d.save(lambda: self.tabs.close_page(page))
+            else: end(False)
+        self.ask(t["ask"], t["askb"].format(d.name), [("cancel", t["cancel"]), ("drop", t["drop"]), ("save", t["save"])], reply); return True
+
+    def close_all(self, _):         # окно закрывается, когда закрыты или сохранены все вкладки
+        dirty = [d for d in self.docs() if d.buf.get_modified()]
+        if not dirty: return False
+        self.closing = True; self.tabs.close_page(self.tabs.get_page(dirty[0])); return True
+
+    def find_bar(self):
+        b = Gtk.Box(spacing=8); b.add_css_class("tools"); self.find = Gtk.SearchEntry(placeholder_text=t["find"], hexpand=True); self.repl = Gtk.Entry(placeholder_text=t["repl"], hexpand=True); self.hits = Gtk.Label(); self.hits.add_css_class("dim-label")
+        self.find.connect("search-changed", lambda *_: self.seek(True, True)); self.find.connect("activate", lambda *_: self.seek(True)); self.find.connect("stop-search", lambda *_: self.hide_find())
+        b.append(self.find); b.append(self.hits)
+        for icon, fwd in (("go-up-symbolic", False), ("go-down-symbolic", True)): w = Gtk.Button(icon_name=icon); w.connect("clicked", lambda _, f=fwd: self.seek(f)); b.append(w)
+        b.append(self.repl); self.repl.connect("activate", lambda *_: self.replace(False))
+        for n, every in ((t["one"], False), (t["all"], True)): w = Gtk.Button(label=n); w.connect("clicked", lambda _, e=every: self.replace(e)); b.append(w)
+        return b
+
+    def hide_find(self): self.tools.set_reveal_child(False); self.doc and (self.doc.search.get_settings().set_search_text(None), self.doc.view.grab_focus())
+
+    def show_find(self, replace):
+        s = self.doc.buf.get_selection_bounds(); self.tools.set_reveal_child(True)
+        if s and s[0].get_line() == s[1].get_line(): self.find.set_text(self.doc.buf.get_text(s[0], s[1], True))
+        (self.repl if replace and self.find.get_text() else self.find).grab_focus()
+
+    def seek(self, fwd, stay=False):
+        d = self.doc
+        if not d: return
+        d.search.get_settings().set_search_text(self.find.get_text() or None); s = d.buf.get_selection_bounds(); at = d.buf.get_iter_at_mark(d.buf.get_insert())
+        start = (s[0] if stay or not fwd else s[1]) if s else at; r = d.search.forward(start) if fwd else d.search.backward(start)
+        if r[0]: d.buf.select_range(r[1], r[2]); d.view.scroll_to_iter(r[1], .15, False, 0, 0)
+        self.count()
+
+    def count(self):                # считает в фоне, число приходит позже
+        n = self.doc.search.get_occurrences_count() if self.doc else -1; self.hits.set_text("" if n < 0 or not self.find.get_text() else str(n))
+
+    def replace(self, every):
+        d = self.doc; d.search.get_settings().set_search_text(self.find.get_text() or None)
+        if not self.find.get_text() or not d.view.get_editable(): return
+        if every: d.search.replace_all(self.repl.get_text(), -1)
+        else:
+            s = d.buf.get_selection_bounds()
+            if s and d.buf.get_text(s[0], s[1], True).lower() == self.find.get_text().lower(): d.search.replace(s[0], s[1], self.repl.get_text(), -1)
+        self.seek(True)
+
+    def goto(self):
+        e = Gtk.Entry(input_purpose=Gtk.InputPurpose.DIGITS); p = Gtk.Popover(child=e); p.set_parent(self.pills["pos"])
+        def go(*_):
+            if e.get_text().isdigit(): r = self.doc.buf.get_iter_at_line(max(0, int(e.get_text()) - 1)); i = r[1] if isinstance(r, tuple) else r; self.doc.buf.place_cursor(i); self.doc.view.scroll_to_iter(i, .2, False, 0, 0)
+            p.popdown(); self.doc.view.grab_focus()
+        e.set_placeholder_text(t["go"]); e.connect("activate", go); p.connect("closed", lambda *_: GLib.idle_add(p.unparent)); p.popup(); e.grab_focus()
+
+    def zoom(self, c, dx, dy):
+        if not c.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK: return False
+        self.get_application().size(-1 if dy > 0 else 1); return True
+
+    def key(self, _, v, code, state):
+        if v == Gdk.KEY_Escape and self.tools.get_reveal_child(): self.hide_find(); return True
+        if not state & Gdk.ModifierType.CONTROL_MASK or state & Gdk.ModifierType.ALT_MASK: return False
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        # Клавиша по месту, а не по букве: работает и в русской раскладке
+        ok, _, names = Gdk.Display.get_default().map_keycode(code); k = next((Gdk.keyval_to_unicode(Gdk.keyval_to_lower(n)) for n in names if 97 <= Gdk.keyval_to_unicode(Gdk.keyval_to_lower(n)) <= 122), 0) if ok else 0
+        app = self.get_application(); d = self.doc
+        act = {"s": lambda: d.save_as() if shift else d.save(), "o": self.open_dialog, "n": self.add, "t": self.add, "w": lambda: self.tabs.close_page(self.tabs.get_selected_page()), "f": lambda: self.show_find(False), "h": lambda: self.show_find(True), "g": self.goto}.get(chr(k)) if k else None
+        act = act or {Gdk.KEY_plus: lambda: app.size(1), Gdk.KEY_equal: lambda: app.size(1), Gdk.KEY_minus: lambda: app.size(-1), Gdk.KEY_0: lambda: app.size(0)}.get(v)
+        if not act or not d: return False
+        act(); return True
+
+class App(Adw.Application):
+    def __init__(self): super().__init__(application_id="org.calisto.edit", flags=Gio.ApplicationFlags.HANDLES_OPEN); self.win = None
+
+    def do_startup(self):
+        Adw.Application.do_startup(self); Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        self.css = Gtk.CssProvider(); self.pt = 12; self.size(0); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, 900)
+        self.theme = follow_theme(lambda: [d.scheme() for d in (self.win.docs() if self.win else [])])
+
+    def size(self, step): self.pt = max(7, min(32, self.pt + step)) if step else 12; self.css.load_from_string(CSS % self.pt)
+
+    def window(self):
+        if not self.win: self.win = Win(self); self.win.connect("destroy", lambda *_: setattr(self, "win", None))
+        return self.win
+
+    def do_activate(self):
+        w = self.window()
+        if not w.doc: w.add()
+        w.present(); GLib.idle_add(w.focus_text)
+
+    def do_open(self, files, n, hint):
+        w = self.window()
+        for f in files:
+            if f.get_path(): w.open(f.get_path())
+        self.do_activate()
+
+if __name__ == "__main__": App().run(sys.argv)

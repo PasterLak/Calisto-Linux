@@ -1,0 +1,217 @@
+{
+  "currentThemeName": "custom",
+  "currentThemeCategory": "custom",
+  "customThemeFile": "/usr/share/calisto/catppuccin-mocha.json",
+  "fontFamily": "Inter",
+  "monoFontFamily": "JetBrainsMono Nerd Font",
+  "blurEnabled": true,
+  "popupTransparency": 0.8,
+  "iconThemeDark": "Colloid-Grey-Nord-Dark",
+  "iconThemeLight": "Colloid-Grey-Nord-Dark",
+  "screenPreferences": {
+    "wallpaper": []
+  },
+  "barConfigs": [
+    {
+      "id": "default",
+      "name": "Main Bar",
+      "enabled": true,
+      "position": 0,
+      "screenPreferences": [
+        "all"
+      ],
+      "showOnLastDisplay": true,
+      "leftWidgets": [
+        {
+          "id": "calistoApps",
+          "enabled": true,
+          "overflowMode": "bar"
+        },
+        {
+          "id": "workspaceSwitcher",
+          "showWorkspaceIndex": true,
+          "showWorkspacePadding": true,
+          "workspacePaddingCount": 3,
+          "overflowMode": "bar"
+        },
+        {
+          "id": "appsDock",
+          "enabled": true,
+          "runningAppsCurrentWorkspace": false,
+          "appsDockHideIndicators": false,
+          "appsDockColorizeActive": true,
+          "appsDockIconSizePercentage": 130,
+          "appsDockSpacing": 6,
+          "appsDockEnlargeOnHover": true,
+          "appsDockEnlargePercentage": 118,
+          "overflowMode": "bar",
+          "barMaxVisibleRunningApps": 3,
+          "barShowOverflowBadge": true
+        },
+        {
+          "id": "calistoDownloads",
+          "enabled": true,
+          "overflowMode": "auto",
+          "overflowPriority": -1
+        },
+        {
+          "id": "calistoTrash",
+          "enabled": true,
+          "overflowMode": "bar"
+        }
+      ],
+      "centerWidgets": [
+        {
+          "id": "calistoStats",
+          "enabled": true,
+          "overflowPriority": -5
+        },
+        "clock",
+        "music"
+      ],
+      "rightWidgets": [
+        "systemTray",
+        "privacyIndicator",
+        "calistoRecord",
+        "calistoClipboard",
+        "calistoCoffee",
+        "calistoFlag",
+        "calistoSound",
+        "calistoNetwork",
+        "calistoBattery",
+        "calistoBell",
+        "calistoUpdates",
+        "calistoSettings",
+        "calistoPower"
+      ],
+      "spacing": 6,
+      "innerPadding": 6,
+      "followInterfaceStyle": false,
+      "transparency": 0.55,
+      "widgetFollowInterfaceStyle": false,
+      "widgetTransparency": 0.55,
+      "widgetStyle": "pills",
+      "maximizeDetection": false,
+      "popupGapsAuto": true,
+      "bottomGap": 6
+    }
+  ],
+  "acMonitorTimeout": 900,
+  "acLockTimeout": 1200,
+  "batteryMonitorTimeout": 300,
+  "batteryLockTimeout": 420,
+  "batterySuspendTimeout": 1200,
+  "lockBeforeSuspend": true,
+  "batteryNotifyLow": true,
+  "batteryLowThreshold": 20,
+  "batteryCriticalThreshold": 10,
+  "weatherEnabled": false,
+  "hyprlandResizeOnBorder": true,
+  "hyprlandLayoutGapsOverride": 6,
+  "hyprlandLayoutRadiusOverride": 12,
+  "hyprlandLayoutBorderSize": 2,
+  "dockConfigs": [
+    {
+      "id": "dock",
+      "name": "Dock",
+      "enabled": false,
+      "screenPreferences": [
+        "all"
+      ],
+      "showOnLastDisplay": true,
+      "position": 1,
+      "mode": "compact",
+      "middleClickAction": "close",
+      "taskbarAlign": "center",
+      "widgetExpansion": "popout",
+      "iconSize": 42,
+      "spacing": 8,
+      "itemSpacing": 8,
+      "margin": 8,
+      "notch": false,
+      "bottomGap": 0,
+      "transparency": 0.82,
+      "followInterfaceStyle": false,
+      "autoHide": false,
+      "smartAutoHide": true,
+      "useOverlayLayer": false,
+      "editOnRightClick": false,
+      "showEditWidgetsInContextMenu": true,
+      "showOnFullscreen": false,
+      "openOnOverview": false,
+      "groupByApp": false,
+      "separatePinnedAndRunningApps": false,
+      "showRunningApps": true,
+      "restoreSpecialWorkspaceOnClick": true,
+      "isolateDisplays": false,
+      "indicatorStyle": "circle",
+      "borderEnabled": false,
+      "borderColor": "surfaceText",
+      "borderOpacity": 1,
+      "borderThickness": 1,
+      "launcherEnabled": true,
+      "launcherLogoMode": "os",
+      "launcherLogoCustomPath": "",
+      "launcherLogoColorOverride": "",
+      "launcherLogoSizeOffset": 0,
+      "launcherLogoBrightness": 0.5,
+      "launcherLogoContrast": 1,
+      "maxVisibleApps": 0,
+      "maxVisibleRunningApps": 0,
+      "showOverflowBadge": true,
+      "showTrash": false,
+      "trashFileManager": "default",
+      "trashCustomCommand": "",
+      "magnification": false,
+      "magnificationScale": 130,
+      "magnificationProfile": "parabolic",
+      "magnificationExpand": false,
+      "order": [],
+      "widgets": [
+        {
+          "id": "dock_launcher",
+          "widgetId": "dockLauncher",
+          "enabled": true
+        },
+        {
+          "id": "dock_apps",
+          "widgetId": "appsDock",
+          "enabled": true
+        },
+        {
+          "id": "dock_trash",
+          "widgetId": "dockTrash",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "widgetColorMode": "colorful",
+  "floatingWindowTransparency": 0.86,
+  "matugenTemplateGtk": false,
+  "desktopWidgetInstances": [
+    {
+      "id": "dw_calisto_clock",
+      "widgetType": "calistoClock",
+      "name": "Calisto Clock",
+      "enabled": true,
+      "config": {
+        "syncPositionAcrossScreens": true,
+        "displayPreferences": [
+          "all"
+        ]
+      }
+    }
+  ],
+  "acProfileName": "2",
+  "batteryProfileName": "1",
+  "overviewRows": 1,
+  "overviewColumns": 3,
+  "powerMenuActions": [
+    "lock",
+    "suspend",
+    "logout",
+    "reboot",
+    "poweroff"
+  ]
+}

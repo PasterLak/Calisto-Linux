@@ -1,0 +1,26 @@
+# hyprbars (кнопки на окнах), собранный под ту версию Hyprland, что лежит на образе.
+pkgname=calisto-hyprbars
+pkgver=$(pacman -Q hyprland | cut -d' ' -f2 | cut -d- -f1)
+pkgrel=1
+pkgdesc="Window title bars for Hyprland, built for Calisto"
+arch=(x86_64)
+url="https://github.com/hyprwm/hyprland-plugins"
+license=(BSD-3-Clause)
+depends=(hyprland)
+makedepends=(git)
+source=("git+$url.git")
+sha256sums=(SKIP)
+prepare() {
+  cd hyprland-plugins
+  # hyprpm.toml хранит пары "коммит Hyprland, коммит плагинов"
+  local hash pin
+  hash=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+  pin=$(sed -n "s/.*\"$hash\", *\"\([0-9a-f]*\)\".*/\1/p" hyprpm.toml | tail -1)
+  if [[ -n $pin ]]; then echo "pin $pin"; git checkout -q "$pin"; else echo "no pin for $hash, using main"; fi
+}
+build() { make -C hyprland-plugins/hyprbars all; }
+package() {
+  install -Dm755 hyprland-plugins/hyprbars/hyprbars.so "$pkgdir/usr/lib/calisto/hyprbars.so"
+  sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' /usr/include/hyprland/src/version.h > "$pkgdir/usr/lib/calisto/hyprbars.hash"
+  install -Dm644 hyprland-plugins/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

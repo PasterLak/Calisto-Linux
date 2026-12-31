@@ -1,0 +1,6 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "env XKB_DEFAULT_LAYOUT=de,ru XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle WLR_RENDERER_ALLOW_SOFTWARE=1 cage -s -m last -- sh -c 'calisto-greeter || regreet'"
+user = "greeter"

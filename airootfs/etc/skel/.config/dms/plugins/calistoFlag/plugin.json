@@ -1,0 +1,12 @@
+{
+  "id": "calistoFlag",
+  "name": "Calisto Flag",
+  "description": "Keyboard layout as a flag",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "keyboard",
+  "permissions": ["settings_read"]
+}

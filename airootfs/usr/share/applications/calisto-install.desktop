@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Calisto
+Name[de]=Calisto installieren
+Name[ru]=Установить Calisto
+Exec=sudo -E calamares
+Icon=/usr/share/calisto/logo.png
+Terminal=false
+Categories=System;

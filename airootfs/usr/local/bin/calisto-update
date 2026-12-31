@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Обновление: снимок до и после делает snap-pac, затем pacman, AUR, Flatpak и плагин окон.
+[[ $1 == --window ]] && exec kitty --title "Calisto Update" calisto-update
+case ${LANG:0:2} in
+  ru) offline="Нет интернета. Подключитесь к сети: значок Wi-Fi на панели. Обновление начнётся само, Ctrl+C отменяет."
+      live="Это live-система с флешки: обновления лежат в памяти и пропадут после перезагрузки. Всё равно обновить? [y/N] ";;
+  de) offline="Kein Internet. Bitte verbinden: WLAN-Symbol im Panel. Das Update startet dann von selbst, Strg+C bricht ab."
+      live="Das ist das Live-System vom Stick: Updates liegen im Arbeitsspeicher und sind nach dem Neustart weg. Trotzdem? [y/N] ";;
+  *)  offline="No internet. Please connect: Wi-Fi icon on the panel. The update then starts by itself, Ctrl+C cancels."
+      live="This is the live system from the stick: updates stay in memory and are gone after a restart. Update anyway? [y/N] ";;
+esac
+if [[ -d /run/archiso ]]; then read -rp "$live" a; [[ $a == [yYдД]* ]] || exit 0; fi
+online() { timeout 5 getent ahosts geo.mirror.pkgbuild.com >/dev/null; }
+if ! online; then
+  echo -e "\e[1;33m$offline\e[0m"; dms ipc call widget toggle calistoNetwork >/dev/null 2>&1
+  until online; do sleep 2; done
+fi
+echo -e "\e[1;34m:: System and AUR\e[0m"
+yay -Syu --answerupgrade None; rc=$?
+if command -v flatpak >/dev/null; then echo -e "\e[1;34m:: Flatpak\e[0m"; flatpak update; fi
+calisto-plugins --if-needed
+n=$(pacdiff -o 2>/dev/null | wc -l); (( n )) && echo "New config files: $n (view: sudo pacdiff)"
+((rc == 0)) && echo -e "\n\e[1;32mDone.\e[0m" || echo -e "\n\e[1;31mpacman/yay reported an error (code $rc).\e[0m"
+read -rp "Press Enter to close "

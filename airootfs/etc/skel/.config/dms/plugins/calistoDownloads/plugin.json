@@ -1,0 +1,12 @@
+{
+  "id": "calistoDownloads",
+  "name": "Calisto Downloads",
+  "description": "Newest downloads, right click opens the folder",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "download",
+  "permissions": ["settings_read"]
+}

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Boot Menu
+Name[de]=Startmenü
+Name[ru]=Меню загрузки
+Exec=calisto-boot
+Icon=drive-harddisk
+Categories=Settings;System;

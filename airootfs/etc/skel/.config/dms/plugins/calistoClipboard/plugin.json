@@ -1,0 +1,12 @@
+{
+  "id": "calistoClipboard",
+  "name": "Calisto Clipboard",
+  "description": "Clipboard history",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "content_paste",
+  "permissions": ["settings_read"]
+}

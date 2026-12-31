@@ -1,0 +1,11 @@
+/* Экран входа в цветах темы Calisto */
+frame.background, frame { background: alpha(#14141b, .88); border: 1px solid alpha(#a9a3cc, .35); border-radius: 18px; }
+frame.background > grid, frame > grid { margin: 8px; }
+label { color: #d6d6e2; }
+entry, passwordentry, combobox button, button { background: #24242f; color: #d6d6e2; border: 1px solid #3b3b4a; border-radius: 10px; box-shadow: none; }
+entry:focus-within, passwordentry:focus-within { border-color: #a9a3cc; outline: none; }
+button:hover { background: #2f2f3c; }
+button.suggested-action { background: #a9a3cc; color: #121218; border-color: #a9a3cc; }
+button.suggested-action label { color: #121218; }
+button.destructive-action { background: alpha(#14141b, .8); }
+button.destructive-action label { color: #c98f9b; }

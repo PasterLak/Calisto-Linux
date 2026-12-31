@@ -1,0 +1,12 @@
+{
+  "id": "calistoPower",
+  "name": "Calisto Power",
+  "description": "Shut down, restart, log out",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "power_settings_new",
+  "permissions": ["settings_read"]
+}

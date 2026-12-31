@@ -1,0 +1,10 @@
+#!/bin/sh
+# Меню программ: показать или спрятать. Само окно держит готовым служба apps.py, её запускает calisto-session.
+# Здесь только вызов по D-Bus: запуск Python ради него на слабом компьютере занимал секунды
+app=/usr/local/lib/calisto/apps.py
+ask() { busctl --user --auto-start=no --timeout=10 call org.calisto.apps /org/calisto/apps org.gtk.Application Activate 'a{sv}' 0 >/dev/null 2>&1; }
+[ $# -gt 0 ] && exec python3 $app "$@"
+up() { busctl --user status org.calisto.apps >/dev/null 2>&1; }
+n=0; while ! up && pgrep -u "$(id -u)" -f "$app" >/dev/null && [ $n -lt 75 ]; do n=$((n+1)); sleep 0.2; done    # служба ещё запускается
+up && { ask; exit; }
+exec python3 $app

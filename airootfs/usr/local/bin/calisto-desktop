@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Иконки и обои рисует pcmanfm-qt. Обои выбираются в оболочке, отсюда они передаются на стол.
+state=~/.local/state/dms
+current() { jq -r '.wallpaperPath // empty' "$state/session.json" 2>/dev/null; }
+mkdir -p "$state"
+# «Показать в папке» должен отвечать Nautilus: занимаем имя раньше, чем это сделает pcmanfm-qt
+gdbus call --session --timeout 5 -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.StartServiceByName org.freedesktop.FileManager1 0 >/dev/null 2>&1
+# Значки идут по времени создания, новые в конце. Домашнюю папку стол при каждом запуске создаёт заново, поэтому закрепляем её первой.
+# Только если файла с местами ещё нет: дальше его ведёт сам стол
+for m in $(hyprctl monitors -j | jq -r '.[].name'); do
+  f=~/.config/pcmanfm-qt/default/desktop-items-$m.conf
+  [[ -e $f ]] || printf '[user-home.desktop]\npos=@Point(12 60)\n' > "$f"
+done
+desk() { pcmanfm-qt --desktop --profile default & }
+owned() { gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.NameHasOwner org.pcmanfm.PCManFM 2>/dev/null | grep -q true; }
+desk
+# Пока стол не занял своё имя, вторая команда pcmanfm-qt стала бы главной и закрылась вместе со столом (так было на медленном старте)
+for _ in {1..150}; do owned && break; sleep 0.2; done
+# Если стол упал, поднимаем. calisto-desk перезапускает его сам, поэтому ждём подольше
+{ while sleep 5; do owned || { sleep 3; owned || desk; }; done; } &
+last=$(current)
+[[ -f $last ]] && { sleep 2; pcmanfm-qt --profile default --set-wallpaper "$last" --wallpaper-mode zoom; }
+while inotifywait -qq -e close_write,moved_to,create "$state"; do
+  sleep 0.3; now=$(current)
+  [[ $now != "$last" && -f $now ]] && { pcmanfm-qt --profile default --set-wallpaper "$now" --wallpaper-mode zoom; last=$now; grep -q '"theme": "auto"' ~/.config/calisto/theme.json 2>/dev/null && calisto-theme; }
+done

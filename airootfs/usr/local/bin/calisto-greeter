@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Экран входа Calisto: часы, карточка с паролем, раскладка, питание. Говорит с greetd через GREETD_SOCK. --demo: только показать."""
+import json, os, pwd, socket, struct, subprocess, sys, threading, time
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+
+DEMO = "--demo" in sys.argv
+SESSION = ["start-hyprland"]
+WALL = "/usr/share/backgrounds/calisto/calisto-12.jpg"
+T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user"),
+     "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer"),
+     "ru": ("Пароль", "Неверный пароль", "Вход…", "Включён Caps Lock", "Перезагрузить", "Выключить", "Сон", "Другой пользователь")}
+t = T.get(os.environ.get("LANG", "en")[:2], T["en"])
+CSS = """
+window { background: #14141b; color: #e4e4ee; font-family: "Adwaita Sans"; }
+.shade { background: linear-gradient(to bottom, alpha(#0c0c12, .45), alpha(#0c0c12, .12) 45%, alpha(#0c0c12, .55)); }
+.time { font-size: 118px; font-weight: 200; letter-spacing: -2px; }
+.date { font-size: 21px; color: alpha(#e4e4ee, .75); }
+.card { background: alpha(#14141b, .55); backdrop-filter: blur(26px); border: 1px solid alpha(#e4e4ee, .12); border-radius: 28px; padding: 30px 34px 26px 34px; box-shadow: 0 18px 50px alpha(black, .45); }
+.name { font-size: 23px; font-weight: 500; }
+avatar { background: #a9a3cc; color: #14141b; box-shadow: 0 0 0 4px alpha(#a9a3cc, .22); }
+.pass { background: alpha(#0c0c12, .55); border: 1px solid alpha(#e4e4ee, .14); border-radius: 16px; padding: 3px 4px 3px 16px; min-height: 42px; box-shadow: none; outline: none; }
+.pass:focus-within { border-color: #a9a3cc; }
+.pass text { font-size: 16px; }
+.go { background: #a9a3cc; color: #14141b; border-radius: 14px; min-width: 48px; min-height: 48px; padding: 0; box-shadow: none; }
+.go:hover { background: #bbb6da; }
+.go:disabled { opacity: .5; }
+.note { font-size: 14px; color: alpha(#e4e4ee, .65); }
+.note.bad { color: #dba0ab; }
+.pill { background: alpha(#14141b, .55); backdrop-filter: blur(20px); border: 1px solid alpha(#e4e4ee, .12); border-radius: 16px; padding: 4px; }
+.pill button, .pill label { background: transparent; box-shadow: none; border-radius: 12px; min-width: 40px; min-height: 40px; padding: 0 6px; color: #e4e4ee; }
+.pill button:hover { background: alpha(#a9a3cc, .28); }
+.pill label { padding: 0 14px; font-size: 14px; }
+.switch { background: transparent; box-shadow: none; border-radius: 12px; font-size: 14px; color: alpha(#e4e4ee, .65); }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.shake { animation: shake .4s ease; }
+"""
+
+def users():
+    return [(p.pw_name, p.pw_gecos.split(",")[0] or p.pw_name) for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000 and not p.pw_shell.endswith(("nologin", "false"))] or [("root", "root")]
+
+class Greetd:
+    def __init__(self): self.s = socket.socket(socket.AF_UNIX); self.s.connect(os.environ["GREETD_SOCK"])
+    def read(self, n):
+        b = b""
+        while len(b) < n:
+            c = self.s.recv(n - len(b))
+            if not c: raise OSError("greetd closed the connection")
+            b += c
+        return b
+    def ask(self, **m):
+        d = json.dumps(m).encode(); self.s.sendall(struct.pack("=I", len(d)) + d)
+        return json.loads(self.read(struct.unpack("=I", self.read(4))[0]))
+
+def login(user, password):
+    """None: вход выполнен, иначе текст ошибки."""
+    if DEMO: time.sleep(1); return None if password == "demo" else t[1]
+    g = Greetd(); r = g.ask(type="create_session", username=user); sent = False
+    while r["type"] == "auth_message":
+        secret = r["auth_message_type"] in ("secret", "visible")
+        if secret and sent: break
+        r = g.ask(type="post_auth_message_response", response=password if secret else None); sent |= secret
+    if r["type"] == "success": r = g.ask(type="start_session", cmd=SESSION, env=[])
+    if r["type"] == "success": return None
+    try: g.ask(type="cancel_session")
+    except OSError: pass
+    return t[1] if r.get("error_type") == "auth_error" or r["type"] == "auth_message" else r.get("description", t[1])
+
+class App(Adw.Application):
+    def __init__(self): super().__init__(application_id="org.calisto.greeter", flags=Gio.ApplicationFlags.NON_UNIQUE); self.ok = False
+
+    def do_activate(self):
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        css = Gtk.CssProvider(); css.load_from_string(CSS); disp = Gdk.Display.get_default()
+        Gtk.StyleContext.add_provider_for_display(disp, css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        self.users, self.i = users(), 0
+        box = lambda o, s=0, *c, **k: self.fill(Gtk.Box(orientation=o, spacing=s, **k), c)
+        V, H, C, E = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL, Gtk.Align.CENTER, Gtk.Align.END
+        lab = lambda c, **k: Gtk.Label(css_classes=[c], **k)
+        self.time, self.date = lab("time"), lab("date")
+        clock = box(V, 0, self.time, self.date, halign=C, valign=Gtk.Align.START, margin_top=80)
+        self.avatar = Adw.Avatar(size=92, show_initials=True, halign=C); self.name = lab("name", margin_top=6)
+        self.pw = Gtk.PasswordEntry(placeholder_text=t[0], show_peek_icon=True, hexpand=True, width_request=270, css_classes=["pass"], valign=C)
+        self.go = Gtk.Button(icon_name="go-next-symbolic", css_classes=["go"], valign=C)
+        self.note = lab("note", label=" ", wrap=True, max_width_chars=36, justify=Gtk.Justification.CENTER)
+        self.card = box(V, 12, self.avatar, self.name, box(H, 8, self.pw, self.go, margin_top=8), self.note, css_classes=["card"], halign=C, valign=C, margin_top=150)
+        if len(self.users) > 1:
+            b = Gtk.Button(label=t[7], css_classes=["switch"], halign=C); b.connect("clicked", lambda *_: self.pick(self.i + 1)); self.card.append(b)
+        self.lang = lab("", tooltip_text="Alt+Shift"); lang = box(H, 0, self.lang, css_classes=["pill"], halign=Gtk.Align.START, valign=E, margin_start=28, margin_bottom=28)
+        power = box(H, 4, css_classes=["pill"], halign=E, valign=E, margin_end=28, margin_bottom=28)
+        for icon, tip, cmd in (("weather-clear-night-symbolic", t[6], "suspend"), ("system-reboot-symbolic", t[4], "reboot"), ("system-shutdown-symbolic", t[5], "poweroff")):
+            b = Gtk.Button(icon_name=icon, tooltip_text=tip); b.connect("clicked", lambda _, c: DEMO or subprocess.Popen(["systemctl", c]), cmd); power.append(b)
+        over = Gtk.Overlay(child=Gtk.Picture.new_for_filename(WALL)); over.get_child().set_content_fit(Gtk.ContentFit.COVER)
+        shade = Gtk.Box(css_classes=["shade"], can_target=False)
+        for w in (shade, clock, self.card, lang, power): over.add_overlay(w)
+        self.win = Gtk.Window(application=self, title="Calisto", child=over); self.win.fullscreen()
+        self.pw.connect("activate", self.submit); self.go.connect("clicked", self.submit)
+        self.pw.connect("changed", lambda *_: self.pw.get_text() and not self.busy and self.say(self.caps()))
+        self.busy = False; self.pick(0); self.tick(); GLib.timeout_add_seconds(1, self.tick)
+        self.kb = disp.get_default_seat().get_keyboard()
+        if self.kb and hasattr(self.kb, "get_layout_names"):
+            for p in ("active-layout-index", "layout-names", "caps-lock-state"): self.kb.connect("notify::" + p, self.keys)
+        self.keys(); self.win.present(); self.pw.grab_focus()
+
+    @staticmethod
+    def fill(b, children):
+        for c in children: b.append(c)
+        return b
+
+    def caps(self): return t[3] if getattr(self, "kb", None) and self.kb.get_caps_lock_state() else " "
+
+    def keys(self, *_):
+        names, i = (self.kb.get_layout_names() or [], self.kb.get_active_layout_index()) if self.kb and hasattr(self.kb, "get_layout_names") else ([], 0)
+        self.lang.set_text(names[i] if 0 <= i < len(names) else ""); self.lang.get_parent().set_visible(bool(self.lang.get_text()))
+        if not self.busy: self.say(self.caps())
+
+    def tick(self):
+        n = GLib.DateTime.new_now_local(); self.time.set_text(n.format("%H:%M")); self.date.set_text(n.format("%A, %-d %B")); return True
+
+    def pick(self, i):
+        self.i = i % len(self.users); u, full = self.users[self.i]; self.avatar.set_text(full); self.name.set_text(full)
+        f = f"/var/lib/AccountsService/icons/{u}"
+        self.avatar.set_custom_image(Gdk.Texture.new_from_filename(f) if os.access(f, os.R_OK) and os.path.isfile(f) else None)
+        self.pw.set_text(""); self.pw.grab_focus()
+
+    def say(self, text, bad=False): self.note.set_text(text); (self.note.add_css_class if bad else self.note.remove_css_class)("bad")
+
+    def submit(self, *_):
+        if self.busy: return
+        self.busy = True; self.go.set_sensitive(False); self.pw.set_sensitive(False); self.card.remove_css_class("shake"); self.say(t[2]); u, p = self.users[self.i][0], self.pw.get_text()
+        def work():
+            try: e = login(u, p)
+            except Exception as x: e = str(x)
+            GLib.idle_add(self.done, e)
+        threading.Thread(target=work, daemon=True).start()
+
+    def done(self, err):
+        if err is None: self.ok = True; self.quit(); return
+        self.pw.set_text(""); self.go.set_sensitive(True); self.pw.set_sensitive(True); self.pw.grab_focus(); self.say(err, True); self.card.add_css_class("shake"); self.busy = False
+
+app = App(); app.run(None); sys.exit(0 if app.ok else 1)

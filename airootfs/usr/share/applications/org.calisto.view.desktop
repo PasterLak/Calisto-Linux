@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Name[de]=Fotos
+Name[ru]=Фото
+Comment=Fast picture viewer
+Comment[de]=Schneller Bildbetrachter
+Comment[ru]=Быстрый просмотр картинок
+Exec=calisto-view %F
+Icon=org.gnome.Loupe
+Categories=Graphics;Viewer;
+Keywords=photo;picture;image;фото;картинки;Bild;
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/avif;image/heif;image/jxl;image/bmp;image/tiff;image/svg+xml;image/x-icon;

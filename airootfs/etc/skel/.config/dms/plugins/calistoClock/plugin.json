@@ -1,0 +1,12 @@
+{
+  "id": "calistoClock",
+  "name": "Calisto Clock",
+  "description": "Glass clock with CPU, memory and temperature rings",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "desktop",
+  "capabilities": ["desktop-widget"],
+  "component": "./Widget.qml",
+  "icon": "schedule",
+  "permissions": ["settings_read"]
+}

@@ -1,0 +1,27 @@
+{
+  "isLightMode": false,
+  "wallpaperPath": "/usr/share/backgrounds/calisto/calisto-12.jpg",
+  "pinnedApps": [
+    "org.gnome.Nautilus",
+    "firefox",
+    "kitty",
+    "io.github.kolunmi.Bazaar"
+  ],
+  "barPinnedApps": [
+    "org.gnome.Nautilus",
+    "firefox",
+    "kitty",
+    "io.github.kolunmi.Bazaar"
+  ],
+  "desktopWidgetInstancePositions": {
+    "dw_calisto_clock": {
+      "_synced": {
+        "x": 0.03,
+        "y": 0.09,
+        "anchorX": "end",
+        "width": 340,
+        "height": 300
+      }
+    }
+  }
+}

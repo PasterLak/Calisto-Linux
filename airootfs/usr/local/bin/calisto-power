@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Графика по питанию: при каждом переходе между розеткой и аккумулятором зовёт calisto-theme --power battery|ac.
+# calisto-power --now: только сказать, откуда питание
+now() {
+  local d type scope on battery=
+  for d in /sys/class/power_supply/*/; do
+    read -r type 2>/dev/null < "$d/type" || continue
+    if [[ $type == Battery ]]; then
+      scope=; [[ -e $d/scope ]] && read -r scope < "$d/scope"
+      [[ $scope == Device ]] || battery=1          # Device: батарея мышки или наушников
+    else
+      on=0; read -r on 2>/dev/null < "$d/online"; (( on )) && { echo ac; return; }
+    fi
+  done
+  [[ $battery ]] && echo battery || echo ac
+}
+[[ $1 == --now ]] && { now; exit; }
+exec 9>"$XDG_RUNTIME_DIR/calisto-power.lock"; flock -n 9 || exit 0
+last=
+check() { local n; n=$(now); [[ $n == "$last" ]] || { last=$n; calisto-theme --power "$n" 9>&-; }; }
+check
+while read -r _; do check; done < <(exec 9>&-; exec udevadm monitor --udev --subsystem-match=power_supply)

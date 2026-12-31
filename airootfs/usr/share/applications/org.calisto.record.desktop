@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Record Screen
+Name[de]=Bildschirm aufnehmen
+Name[ru]=Запись экрана
+Comment=Starts or stops the recording
+Icon=com.obsproject.Studio
+Exec=calisto-record
+Categories=AudioVideo;Recorder;
+Keywords=screencast;video;record;запись;видео;экран;

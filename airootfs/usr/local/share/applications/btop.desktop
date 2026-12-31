@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[de]=Task-Manager
+Name[ru]=Диспетчер задач
+Comment=btop: processes, CPU, memory, disks, network
+Icon=btop
+Exec=calisto-tasks
+Categories=System;Monitor;
+Keywords=btop;process;cpu;memory;диспетчер;процессы;

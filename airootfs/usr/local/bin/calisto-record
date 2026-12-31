@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Запись экрана со звуком системы: первый вызов начинает, второй заканчивает. Красная кнопка со временем на панели (плагин calistoRecord) тоже останавливает
+state=$XDG_RUNTIME_DIR/calisto-record      # в нём время начала и путь; файл есть, пока идёт запись
+case ${LANG:0:2} in
+  ru) started="Запись экрана идёт"; hint="Закончить: красная кнопка на панели или Super+Shift+R"; saved="Запись сохранена"; failed="Запись не удалась"; open="Открыть";;
+  de) started="Bildschirmaufnahme läuft"; hint="Beenden: roter Knopf im Panel oder Super+Umschalt+R"; saved="Aufnahme gespeichert"; failed="Aufnahme fehlgeschlagen"; open="Öffnen";;
+  *)  started="Recording the screen"; hint="Stop: red button on the panel or Super+Shift+R"; saved="Recording saved"; failed="Recording failed"; open="Open";;
+esac
+pkill -INT -u "$UID" -x wf-recorder && exit 0
+dir=$(xdg-user-dir VIDEOS)/Screencasts; mkdir -p "$dir"; file=$dir/$(date +%Y-%m-%d_%H-%M-%S).mp4
+screen=$(hyprctl monitors -j | jq -r '.[]|select(.focused).name')
+notify-send -t 2500 -a Calisto -i media-record "$started" "$hint"
+trap 'rm -f "$state"' EXIT
+audio=(); sink=$(pactl get-default-sink 2>/dev/null) && audio=(--audio="$sink.monitor")
+echo "$(date +%s) $file" > "$state"
+wf-recorder -o "$screen" "${audio[@]}" -r 30 -c libx264 -p preset=veryfast -p crf=23 -x yuv420p -f "$file" >"$XDG_RUNTIME_DIR/calisto-record.log" 2>&1
+rm -f "$state"
+if [[ -s $file ]]; then
+  [[ $(notify-send -t 8000 -a Calisto -i video-x-generic --action=open="$open" "$saved" "${file/#$HOME/\~}") == open ]] && exec xdg-open "$file"
+else notify-send -a Calisto -i dialog-error "$failed" "$(tail -1 "$XDG_RUNTIME_DIR/calisto-record.log")"; fi

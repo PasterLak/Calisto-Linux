@@ -1,0 +1,7 @@
+# При первом запуске systemd включает службы из своего списка. Сетью занимается NetworkManager, остальное на обычном компьютере не нужно
+disable systemd-networkd.service
+disable systemd-networkd.socket
+disable systemd-networkd-wait-online.service
+disable systemd-homed.service
+disable systemd-homed-activate.service
+disable systemd-nsresourced.socket

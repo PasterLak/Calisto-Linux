@@ -1,0 +1,3 @@
+-- Твои настройки Hyprland. Примеры:
+-- hl.config({ input = { kb_layout = "de,ru,us" } })
+-- hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox"), { description = "Browser" })

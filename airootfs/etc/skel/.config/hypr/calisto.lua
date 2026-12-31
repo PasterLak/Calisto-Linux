@@ -1,0 +1,193 @@
+-- Гибрид: новые окна открываются свободными, Super+T раскладывает стол плиткой и обратно.
+local M = { floating = true }
+
+local rule = hl.window_rule({ name = "calisto-float", match = { class = ".*" }, float = true })
+
+function M.toggle_tiling()
+	M.floating = not M.floating
+	rule:set_enabled(M.floating)
+	local ws = hl.get_active_workspace()
+	if ws then
+		for _, w in ipairs(hl.get_workspace_windows(ws)) do
+			hl.dispatch(hl.dsp.window.float({ action = M.floating and "enable" or "disable", window = "address:" .. w.address }))
+		end
+	end
+	hl.exec_cmd("notify-send -t 1500 -a Calisto '" .. (M.floating and "Floating windows" or "Tiling") .. "'")
+end
+
+-- Диалоги всегда свободные, даже в режиме плитки
+for _, class in ipairs({ "org.calisto.welcome", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares" }) do
+	hl.window_rule({ match = { class = "^(" .. class .. ")$" }, float = true, center = true })
+end
+hl.window_rule({ match = { title = "^(Picture-in-Picture|Bild-im-Bild|Картинка в картинке)$" }, float = true, pin = true })
+
+hl.layer_rule({ match = { namespace = "^(dms|quickshell).*" }, blur = true, ignore_alpha = 0.3, no_anim = true })
+
+-- Меню по правой кнопке на столе: размытие под прозрачным фоном
+hl.layer_rule({ match = { namespace = "^desktop$" }, blur_popups = true, ignore_alpha = 0.3 })
+
+-- Запрос пароля всегда сверху и держит ввод
+hl.window_rule({ match = { class = "^dev\\.duxlabs\\.shell$", title = "^Authentication.*" }, float = true, center = true, stay_focused = true, pin = true })
+
+-- Слой с иконками держит фокус после клика по столу, поэтому новое окно активируем сами
+hl.on("window.open", function(w)
+	if not (w and w.address) then return end
+	local address = "address:" .. w.address -- окно может закрыться раньше, чем сработает таймер
+	hl.timer(function()
+		local now = hl.get_window(address)
+		if now and now.mapped and now.workspace and now.workspace.active then
+			hl.dispatch(hl.dsp.focus({ window = address }))
+			hl.dispatch(hl.dsp.window.bring_to_top())
+		end
+	end, { timeout = 60, type = "oneshot" })
+end)
+
+-- Программы со своими кнопками в заголовке: полоса hyprbars им не нужна (правило в plugins.lua). Звёздочка: любое продолжение
+M.own_title = { "firefox", "org.gnome.*", "io.github.kolunmi.Bazaar", "io.github.celluloid_player.Celluloid", "io.bassi.Amberol", "de.haeckerfelix.Fragments", "org.calisto.*" }
+
+local function has_bar(class)
+	for _, n in ipairs(M.own_title) do
+		if n == class or (n:sub(-1) == "*" and class:sub(1, #n - 1) == n:sub(1, -2)) then return false end
+	end
+	return true
+end
+
+-- Окно никогда не заходит под верхнюю панель. whole: ещё и целиком помещается на экран (при открытии).
+-- Свободные окна Hyprland сам не ограничивает, а программы просят размер больше ноутбучного экрана
+local EDGE = require("theme").border -- зазор под панелью уже входит в её место (bottomGap)
+local function fit(w, whole)
+	if not (w and w.mapped and w.floating and w.monitor) or (w.fullscreen or 0) ~= 0 or w.pinned then return end
+	local m, r = w.monitor, w.monitor.reserved
+	local mw, mh = m.width / m.scale, m.height / m.scale
+	local x, y, sw, sh = w.at.x, w.at.y, w.size.x, w.size.y
+	local top = m.y + r.top + EDGE + (has_bar(w.class) and 36 or 0)
+	local nx, ny, nw, nh = x, math.max(y, top), sw, sh
+	if whole then
+		local left, right, bottom = m.x + r.left + 11, m.x + mw - r.right - 11, m.y + mh - r.bottom - 11
+		nw, nh = math.min(sw, right - left), math.min(sh, bottom - top)
+		nx = math.max(left, math.min(x + (sw - nw) / 2, right - nw))
+		ny = math.max(top, math.min(ny, bottom - nh))
+	end
+	local address = "address:" .. w.address
+	if nw < sw or nh < sh then hl.dispatch(hl.dsp.window.resize({ x = math.floor(nw), y = math.floor(nh), window = address })) end
+	if nx ~= x or ny ~= y or nw < sw or nh < sh then hl.dispatch(hl.dsp.window.move({ x = math.floor(nx), y = math.floor(ny), window = address })) end
+end
+
+local function fit_later(address, ms, whole)
+	hl.timer(function() fit(hl.get_window(address), whole) end, { timeout = ms, type = "oneshot" })
+end
+hl.on("window.open", function(w)
+	if not (w and w.address) then return end
+	-- Firefox при первом запуске открывается размером с ладонь. Дальше он помнит свой размер сам
+	if w.class == "firefox" and w.floating and w.monitor and w.size.x < 700 and not (w.title or ""):find("Picture") then
+		local m = w.monitor
+		hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width / m.scale * 0.8), y = math.floor(m.height / m.scale * 0.8), window = "address:" .. w.address }))
+		hl.dispatch(hl.dsp.window.center({ window = "address:" .. w.address }))
+	end
+	for _, ms in ipairs({ 30, 400, 1500 }) do fit_later("address:" .. w.address, ms, true) end -- некоторые меняют размер уже после открытия
+end)
+function M.fit_all(whole)
+	local ws = hl.get_active_workspace()
+	if ws then for _, w in ipairs(hl.get_workspace_windows(ws)) do fit(w, whole) end end
+end
+-- Панель появилась позже окна (вход в систему, перезапуск оболочки)
+hl.on("layer.opened", function() hl.timer(function() M.fit_all(true) end, { timeout = 400, type = "oneshot" }) end)
+
+-- Кнопка «свернуть» в самих программах прячет окно туда же, куда Super+M
+hl.on("window.minimize", function(w)
+	if w and w.address then
+		hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:" .. w.address }))
+	end
+end)
+
+-- Пока сами прячем окна, обработчик ниже не должен их возвращать
+local hiding = 0
+local function hide(address)
+	hiding = hiding + 1
+	hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = address }))
+	hl.timer(function() hiding = hiding - 1 end, { timeout = 500, type = "oneshot" })
+end
+
+-- Показать стол: прячет все окна стола, повторный вызов возвращает их
+local shown = {}
+function M.show_desktop()
+	local ws, back = hl.get_active_workspace(), false
+	if not ws then return end
+	for _, a in ipairs(shown) do
+		local w = hl.get_window(a)
+		if w and w.workspace and w.workspace.name == "special:minimized" then
+			back = true
+			hl.dispatch(hl.dsp.window.move({ workspace = tostring(ws.id), follow = false, window = a }))
+		end
+	end
+	shown = {}
+	if back then return end
+	for _, w in ipairs(hl.get_workspace_windows(ws)) do
+		if w.class == "org.calisto.apps" then hl.exec_cmd("calisto-apps") -- меню программ просто закрываем
+		elseif not w.pinned then shown[#shown + 1] = "address:" .. w.address end
+	end
+	for _, a in ipairs(shown) do hide(a) end
+end
+
+function M.minimize()
+	local w = hl.get_active_window()
+	if w and w.address then hide("address:" .. w.address) end
+end
+
+-- Свёрнутое окно, которое снова выбрали (клик в доке, Super+Shift+M), возвращается на рабочий стол
+hl.on("window.active", function(w)
+	if hiding > 0 or not (w and w.address and w.workspace and w.workspace.name == "special:minimized") then return end
+	local address = "address:" .. w.address
+	hl.timer(function()
+		local now, ws = hl.get_window(address), hl.get_active_workspace()
+		if now and ws and now.active and now.workspace and now.workspace.name == "special:minimized" then
+			hl.dispatch(hl.dsp.window.move({ workspace = tostring(ws.id), window = address }))
+			hl.dispatch(hl.dsp.focus({ window = address }))
+		end
+	end, { timeout = 80, type = "oneshot" })
+end)
+
+-- Super+Enter: в открытой папке терминал в этой папке, на столе и в других программах обычный.
+-- Hyprland считает окно активным и после клика по пустому столу, поэтому запоминаем сам клик.
+M.on_desktop = false
+
+local function over_window()
+	local c, ws = hl.get_cursor_pos(), hl.get_active_workspace()
+	if not c or not ws then return true end
+	for _, w in ipairs(hl.get_workspace_windows(ws)) do
+		local x, y = w.at.x or w.at[1], w.at.y or w.at[2]
+		local sw, sh = w.size.x or w.size[1], w.size.y or w.size[2]
+		-- 38: полоса с кнопками над окном
+		if c.x >= x and c.x <= x + sw and c.y >= y - 38 and c.y <= y + sh then return true end
+	end
+	return false
+end
+
+local quiet_bind = hl.bind -- под другим именем, чтобы не попадало в шпаргалку Super+F1
+quiet_bind("mouse:272", function() M.on_desktop = not over_window() end, { non_consuming = true })
+hl.on("window.active", function(w) if w then M.on_desktop = false end end)
+-- Перетаскивание мышкой: hyprbars не отдаёт отпускание кнопки, поэтому смотрим на само окно.
+-- Стоит под панелью две проверки подряд, значит его отпустили там, возвращаем
+local last = {}
+hl.timer(function()
+	local w = hl.get_active_window()
+	if not (w and w.address and w.at) then return end
+	if last.address == w.address and last.x == w.at.x and last.y == w.at.y then fit(w, false) end
+	last = { address = w.address, x = w.at.x, y = w.at.y }
+end, { timeout = 300, type = "repeat" })
+
+function M.terminal()
+	local w = hl.get_active_window()
+	if w and w.class == "org.gnome.Nautilus" and not M.on_desktop then
+		hl.exec_cmd("calisto-terminal " .. string.format("%q", w.title))
+	else
+		hl.exec_cmd("kitty --directory ~")
+	end
+end
+
+function M.next_window()
+	hl.dispatch(hl.dsp.window.cycle_next())
+	hl.dispatch(hl.dsp.window.bring_to_top())
+end
+
+return M

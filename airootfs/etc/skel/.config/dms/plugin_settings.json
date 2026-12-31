@@ -1,0 +1,50 @@
+{
+  "calistoApps": {
+    "enabled": true
+  },
+  "calistoBattery": {
+    "enabled": true
+  },
+  "calistoBell": {
+    "enabled": true
+  },
+  "calistoClipboard": {
+    "enabled": true
+  },
+  "calistoClock": {
+    "enabled": true
+  },
+  "calistoCoffee": {
+    "enabled": true
+  },
+  "calistoDownloads": {
+    "enabled": true
+  },
+  "calistoFlag": {
+    "enabled": true
+  },
+  "calistoNetwork": {
+    "enabled": true
+  },
+  "calistoPower": {
+    "enabled": true
+  },
+  "calistoRecord": {
+    "enabled": true
+  },
+  "calistoSettings": {
+    "enabled": true
+  },
+  "calistoSound": {
+    "enabled": true
+  },
+  "calistoStats": {
+    "enabled": true
+  },
+  "calistoTrash": {
+    "enabled": true
+  },
+  "calistoUpdates": {
+    "enabled": true
+  }
+}

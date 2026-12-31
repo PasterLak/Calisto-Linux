@@ -1,0 +1,112 @@
+{
+  "logo": {
+    "source": "arch_small",
+    "color": {
+      "1": "magenta",
+      "2": "blue"
+    },
+    "padding": {
+      "top": 3,
+      "left": 3,
+      "right": 5
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "separator": "bright_black"
+    }
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "{#90}┌──────────── {#1;32}Hardware{#0}{#90} ────────────┐"
+    },
+    {
+      "type": "host",
+      "key": "  󰌢 PC    ",
+      "keyColor": "green"
+    },
+    {
+      "type": "cpu",
+      "key": "  󰻠 CPU   ",
+      "keyColor": "green",
+      "format": "{name}"
+    },
+    {
+      "type": "gpu",
+      "key": "  󰢮 GPU   ",
+      "keyColor": "green",
+      "format": "{name}"
+    },
+    {
+      "type": "memory",
+      "key": "  󰍛 RAM   ",
+      "keyColor": "green"
+    },
+    {
+      "type": "disk",
+      "key": "  󰋊 Disk  ",
+      "keyColor": "green",
+      "folders": "/"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└──────────────────────────────────┘"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}┌──────────── {#1;33}Software{#0}{#90} ────────────┐"
+    },
+    {
+      "type": "os",
+      "key": "  󰣇 System",
+      "keyColor": "yellow",
+      "format": "{name}"
+    },
+    {
+      "type": "kernel",
+      "key": "  󰌽 Kernel",
+      "keyColor": "yellow",
+      "format": "{release}"
+    },
+    {
+      "type": "packages",
+      "key": "  󰏖 Pkgs  ",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "wm",
+      "key": "  󰖯 WM    ",
+      "keyColor": "yellow",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "shell",
+      "key": "  󰆍 Shell ",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└──────────────────────────────────┘"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}┌──────────── {#1;35}Session{#0}{#90} ────────────┐"
+    },
+    {
+      "type": "uptime",
+      "key": "  󰅐 Uptime",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "colors",
+      "symbol": "circle",
+      "paddingLeft": 4
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└──────────────────────────────────┘"
+    }
+  ]
+}

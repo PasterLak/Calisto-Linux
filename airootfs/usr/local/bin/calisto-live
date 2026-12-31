@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+useradd -m -c "Calisto Live" -G wheel,video,audio,input,storage -s /bin/bash live
+passwd -d live
+echo 'live ALL=(ALL:ALL) NOPASSWD: SETENV: ALL' > /etc/sudoers.d/00-live
+chmod 440 /etc/sudoers.d/00-live
+printf '\n[initial_session]\ncommand = "start-hyprland"\nuser = "live"\n' >> /etc/greetd/config.toml
+desk=/home/live/Desktop; mkdir -p "$desk"
+install -m755 /usr/share/applications/calisto-install.desktop "$desk/"
+# снимков на живой системе нет
+rm -f /etc/snapper/configs/root; echo 'SNAPPER_CONFIGS=""' > /etc/conf.d/snapper
+chown -R live:live /home/live
+# ключи pacman нужны и на живой системе
+[[ -d /etc/pacman.d/gnupg/private-keys-v1.d ]] || { pacman-key --init && pacman-key --populate; } &>/dev/null &

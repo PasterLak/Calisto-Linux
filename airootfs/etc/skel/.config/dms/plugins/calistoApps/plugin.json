@@ -1,0 +1,16 @@
+{
+  "id": "calistoApps",
+  "name": "Calisto Apps",
+  "description": "Opens the Calisto app grid",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": [
+    "dankbar-widget"
+  ],
+  "component": "./Widget.qml",
+  "icon": "apps",
+  "permissions": [
+    "settings_read"
+  ]
+}

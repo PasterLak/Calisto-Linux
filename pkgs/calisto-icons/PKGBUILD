@@ -1,0 +1,77 @@
+# Иконки Colloid (vinceliuice, GPL3) в цветах тем Calisto
+pkgname=calisto-icons
+pkgver=2026.08.29
+pkgrel=4
+_commit=ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a
+pkgdesc="Colloid icons in the colors of the Calisto themes"
+arch=(any)
+url="https://github.com/vinceliuice/Colloid-icon-theme"
+license=(GPL-3.0-only)
+depends=(hicolor-icon-theme adwaita-icon-theme)
+makedepends=(git gtk-update-icon-cache)
+options=(!strip !debug !purge !zipman docs libtool staticlibs emptydirs)
+source=("colloid::git+$url#commit=$_commit" trash.py)
+sha256sums=(SKIP SKIP)
+package() {
+  cd colloid; rm -rf .git; sed -i 's/^\( *\)gtk-update-icon-cache .*/\1:/' install.sh; local d="$pkgdir/usr/share/icons" v; mkdir -p "$d"
+  for v in catppuccin:purple catppuccin:default catppuccin:pink catppuccin:teal catppuccin:orange nord:default nord:grey gruvbox:orange everforest:green dracula:purple; do
+    cp -r . "$srcdir/v-${v/:/-}"    # установщик правит файлы у себя, каждому своя копия
+    ( cd "$srcdir/v-${v/:/-}" && exec ./install.sh -d "$d" -s "${v%:*}" -t "${v#*:}" >/dev/null ) &
+  done
+  wait                    # варианты -Light не удалять: тёмные ссылаются на них
+  # Цвета отличаются только папками: полный набор хранит один, остальные держат отличия и наследуют его
+  rm -f "$d"/*/icon-theme.cache
+  python3 - "$d" <<'PY'
+import filecmp, os, re, shutil, sys
+d = sys.argv[1]; full = "Colloid-Grey-Nord"
+# полный набор не должен зависеть от соседних цветов: всё, что ссылается наружу, заменяем копией (hardlink потом сожмёт)
+own = tuple(os.path.realpath(f"{d}/{full}{v}") + "/" for v in ("", "-Light", "-Dark"))
+def outside(a): return os.path.islink(a) and os.path.exists(a) and not (os.path.realpath(a) + "/").startswith(own)
+again = True
+while again:
+    again = False
+    for v in ("", "-Light", "-Dark"):
+        for p, dirs, files in os.walk(f"{d}/{full}{v}"):
+            for f in dirs + files:
+                a = f"{p}/{f}"
+                if not outside(a): continue
+                src = os.path.realpath(a); os.unlink(a); again = True
+                if not os.path.isdir(src): shutil.copy2(src, a); continue
+                shutil.copytree(src, a, symlinks=True)
+                for q, qd, qf in os.walk(src):       # относительные ссылки после переноса ведут не туда: берём сам файл
+                    for x in qd + qf:
+                        o, n = f"{q}/{x}", f"{a}/{os.path.relpath(q, src)}/{x}"
+                        if os.path.islink(o) and os.path.exists(o) and not (os.path.realpath(o) + "/").startswith(src + "/"):
+                            os.path.lexists(n) and os.unlink(n)
+                            (shutil.copytree if os.path.isdir(o) else shutil.copy2)(os.path.realpath(o), n)
+def names(t): return {os.path.splitext(f)[0] for p, _, fs in os.walk(f"{d}/{t}", followlinks=True) for f in fs if os.path.exists(f"{p}/{f}")}
+before = {t: names(t) for t in os.listdir(d)}
+for t in sorted(os.listdir(d)):
+    var = next((v for v in ("-Light", "-Dark") if t.endswith(v)), "")
+    ref = full + var
+    if t == ref: continue
+    for p, _, files in os.walk(f"{d}/{t}"):
+        for f in files:
+            a = f"{p}/{f}"; b = f"{d}/{ref}/{os.path.relpath(a, f'{d}/{t}')}"
+            if f != "index.theme" and not os.path.islink(a) and os.path.isfile(b) and filecmp.cmp(a, b, False): os.unlink(a)
+def clean(t):       # ссылки на удалённое: у полного набора есть значок с тем же именем
+    for p, dirs, files in os.walk(f"{d}/{t}", topdown=False):
+        for f in files + dirs:
+            a = f"{p}/{f}"
+            if os.path.islink(a) and not os.path.exists(a): os.unlink(a)
+            elif os.path.isdir(a) and not os.path.islink(a) and not os.listdir(a): os.rmdir(a)
+themes = [t for t in os.listdir(d) if not t.startswith(full)]
+for _ in range(3):
+    for t in themes: clean(t)
+for t in themes:
+    var = next((v for v in ("-Light", "-Dark") if t.endswith(v)), ""); i = f"{d}/{t}/index.theme"
+    s = open(i, encoding="utf8").read(); s = re.sub(r"(?m)^Inherits=", f"Inherits={full}{var},", s, count=1); assert f"Inherits={full}{var}" in s
+    open(i, "w", encoding="utf8").write(s)
+for t, old in before.items():       # ни один значок не должен пропасть: он в самой теме или в полном наборе
+    var = next((v for v in ("-Light", "-Dark") if t.endswith(v)), ""); lost = old - names(t) - names(full + var)
+    assert not lost, (t, len(lost), sorted(lost)[:5])
+assert len(names(full + "-Dark")) > 3000
+PY
+  python3 "$srcdir/trash.py" "$d"     # своя корзина вместо серой
+  hardlink -q "$d"
+}

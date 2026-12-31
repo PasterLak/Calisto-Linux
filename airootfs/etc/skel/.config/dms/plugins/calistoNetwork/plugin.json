@@ -1,0 +1,12 @@
+{
+  "id": "calistoNetwork",
+  "name": "Calisto Quick Settings",
+  "description": "Network and sound, scroll changes the volume",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "wifi",
+  "permissions": ["settings_read"]
+}

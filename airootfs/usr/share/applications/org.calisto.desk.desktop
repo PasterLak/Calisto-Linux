@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Settings
+Name[de]=Schreibtisch
+Name[ru]=Рабочий стол
+Exec=calisto-desk
+Icon=preferences-desktop-wallpaper
+Categories=Settings;

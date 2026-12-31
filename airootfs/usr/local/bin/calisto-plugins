@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Пересобирает hyprbars под установленную версию Hyprland. --if-needed: только если версия сменилась.
+set -e
+have=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+[[ $1 == --if-needed && $(cat /usr/lib/calisto/hyprbars.hash 2>/dev/null) == "$have" ]] && exit 0
+echo ":: hyprbars für Hyprland ${have:0:8}"
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+git clone -q https://github.com/hyprwm/hyprland-plugins "$t/p"; cd "$t/p"
+pin=$(sed -n "s/.*\"$have\", *\"\([0-9a-f]*\)\".*/\1/p" hyprpm.toml | tail -1)
+[[ -n $pin ]] && git checkout -q "$pin"
+if make -C hyprbars all >"$t/log" 2>&1; then
+  sudo install -Dm755 hyprbars/hyprbars.so /usr/lib/calisto/hyprbars.so
+  echo "$have" | sudo tee /usr/lib/calisto/hyprbars.hash >/dev/null
+  echo "Fertig. Wirksam nach dem nächsten Anmelden."
+else
+  echo "Für diese Hyprland-Version gibt es noch keine passenden hyprbars. Das System läuft ohne Fensterleisten weiter."
+  tail -3 "$t/log"
+fi

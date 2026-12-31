@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Apps
+Name[de]=Programme
+Name[ru]=Программы
+Exec=calisto-apps
+Icon=applications-all
+NoDisplay=true

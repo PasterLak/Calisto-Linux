@@ -1,0 +1,12 @@
+{
+  "id": "calistoUpdates",
+  "name": "Calisto Updates",
+  "description": "Available updates",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "system_update_alt",
+  "permissions": ["settings_read"]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "calistoSettings",
+  "name": "Calisto Settings",
+  "description": "Opens Calisto Settings, right click opens all shell settings",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "settings",
+  "permissions": ["settings_read"]
+}

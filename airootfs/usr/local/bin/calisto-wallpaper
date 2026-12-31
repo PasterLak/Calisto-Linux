@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# calisto-wallpaper random | ФАЙЛ   Случайные обои из ~/Wallpaper и встроенных, или заданный файл.
+f=$1
+if [[ ${f:-random} == random ]]; then
+  now=$(dms ipc call wallpaper get 2>/dev/null)
+  f=$(find -L ~/Wallpaper /usr/share/backgrounds/calisto -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -vxF "$now" | shuf -n1)
+fi
+[[ -f $f ]] && dms ipc call wallpaper set "$(realpath "$f")"

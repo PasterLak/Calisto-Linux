@@ -1,0 +1,13 @@
+[Unit]
+Description=Calisto live user
+ConditionPathExists=/run/archiso
+Before=greetd.service display-manager.service
+After=systemd-tmpfiles-setup.service local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/calisto-live
+
+[Install]
+WantedBy=multi-user.target

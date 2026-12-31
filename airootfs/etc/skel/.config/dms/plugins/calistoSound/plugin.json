@@ -1,0 +1,12 @@
+{
+  "id": "calistoSound",
+  "name": "Calisto Sound",
+  "description": "Volume: click mutes, scroll changes",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "volume_up",
+  "permissions": ["settings_read"]
+}

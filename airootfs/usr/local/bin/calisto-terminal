@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Терминал в папке активного окна Nautilus. Аргумент: заголовок окна (отличает окна, если их несколько)."""
+import os, subprocess, sys
+from gi.repository import Gio, GLib
+title = sys.argv[1] if len(sys.argv) > 1 else ""
+paths = []
+try:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    r = bus.call_sync("org.gnome.Nautilus", "/org/freedesktop/FileManager1", "org.freedesktop.DBus.Properties", "Get",
+                      GLib.Variant("(ss)", ("org.freedesktop.FileManager1", "OpenWindowsWithLocations")), None, 0, 1500, None).unpack()[0]
+    for uris in r.values():
+        paths += [p for p in (Gio.File.new_for_uri(u).get_path() for u in uris) if p and os.path.isdir(p)]
+except GLib.Error as e:
+    print(e.message, file=sys.stderr)
+home = os.path.expanduser("~")
+match = [p for p in paths if title and (os.path.basename(p) == title or title.startswith(os.path.basename(p) + " "))]
+if not match and len(paths) > 1:            # домашняя папка называется по-своему на каждом языке
+    match = [p for p in paths if p == home]
+path = (match or paths or [home])[0]
+subprocess.Popen(["kitty", "--directory", path], start_new_session=True)

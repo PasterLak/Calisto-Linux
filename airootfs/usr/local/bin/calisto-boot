@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Меню загрузки: порядок систем мышкой, система по умолчанию, время ожидания.
+calisto-boot         окно
+calisto-boot list    пункты меню в JSON (root)
+calisto-boot apply   пересобрать grub.cfg и расставить пункты по /etc/calisto/boot.json (root). Новые настройки можно дать в stdin после слова set."""
+import json, os, re, subprocess, sys, tempfile
+CFG, CONF, DEF = "/boot/grub/grub.cfg", "/etc/calisto/boot.json", "/etc/default/grub"
+SELF = "/usr/local/bin/calisto-boot"
+
+def units(text):
+    """Делит grub.cfg на строки без пунктов меню и сами пункты: (id, название, значок, текст)."""
+    rest, found, sec, i, lines = [], [], "", 0, text.split("\n")
+    while i < len(lines):
+        l = lines[i]; m = re.match(r"### BEGIN (\S+) ###", l)
+        if m: sec = os.path.basename(m[1])
+        end = i
+        if re.match(r"(menuentry|submenu) ", l):
+            while end < len(lines) and lines[end] != "}": end += 1
+        elif l.startswith("if ") and sec not in ("00_header", "41_custom"):
+            while end < len(lines) and lines[end] != "fi": end += 1
+        else: rest.append(l); i += 1; continue
+        block = "\n".join(lines[i:end + 1]); h = re.search(r"^\s*(?:menuentry|submenu) '((?:[^']|'\\'')*)'(.*)", block, re.M)
+        if end == len(lines) or not h: rest.append(l); i += 1; continue
+        ident = re.search(r"\$menuentry_id_option '([^']+)'", h[2]); cls = re.search(r"--class (\S+)", h[2])
+        found.append((ident[1] if ident else h[1], h[1].replace("'\\''", "'"), cls[1] if cls else "", block)); i = end + 1
+    return rest, found
+
+def load():
+    try: return json.load(open(CONF, encoding="utf8"))
+    except (OSError, ValueError): return {}
+
+def info():
+    _, u = units(open(CFG, encoding="utf8").read()); c = load(); d = open(DEF, encoding="utf8").read()
+    t = re.search(r"^GRUB_TIMEOUT=(\d+)", d, re.M); ids = [x[0] for x in u]; first = c.get("default")
+    return {"entries": [{"id": a, "title": b, "class": k, "boot": bool(re.search("^menuentry ", s, re.M))} for a, b, k, s in u], "default": first if first in ids else ids[0], "timeout": int(t[1]) if t else 5}
+
+def apply(new=None):
+    if new is not None:
+        ok = lambda s: isinstance(s, str) and re.fullmatch(r"[\w.: /()+-]{1,200}", s)
+        new = {"order": [x for x in new["order"] if ok(x)], "default": new["default"] if ok(new["default"]) else "", "timeout": max(1, min(60, int(new["timeout"])))}
+        os.makedirs("/etc/calisto", exist_ok=True); json.dump(new, open(CONF, "w", encoding="utf8"), indent=1)
+    c = load(); d = open(DEF, encoding="utf8").read()
+    for k, v in (("GRUB_DEFAULT", c.get("default") and f'"{c["default"]}"'), ("GRUB_TIMEOUT", c.get("timeout"))):
+        if v: d = re.sub(rf"^{k}=.*", lambda _: f"{k}={v}", d, flags=re.M)
+    open(DEF, "w", encoding="utf8").write(d)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = tmp + "/grub.cfg"; subprocess.run(["grub-mkconfig", "-o", f], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        text = open(f, encoding="utf8").read(); rest, u = units(text); order = c.get("order", [])
+        assert u and any("vmlinuz" in x[3] for x in u), "no Linux entry found"
+        u.sort(key=lambda x: order.index(x[0]) if x[0] in order else len(order))
+        out = "\n".join(rest).rstrip("\n") + "\n\n### calisto-boot ###\n" + "\n".join(x[3] for x in u) + "\n"
+        open(f, "w", encoding="utf8").write(out); subprocess.run(["grub-script-check", f], check=True)
+        if os.path.exists(CFG): open(CFG + ".bak", "wb").write(open(CFG, "rb").read())
+        # сначала рядом, потом замена одним шагом: обрыв питания не оставит полупустое меню
+        with open(CFG + ".tmp", "wb") as o: o.write(out.encode()); o.flush(); os.fsync(o.fileno())
+        os.chmod(CFG + ".tmp", 0o600); os.replace(CFG + ".tmp", CFG); os.sync()
+
+if len(sys.argv) > 1:
+    if sys.argv[1] == "list": print(json.dumps(info()))
+    elif sys.argv[1] == "apply": apply(json.load(sys.stdin) if sys.argv[2:] == ["set"] else None)
+    else: sys.exit(__doc__)
+    sys.exit()
+
+import gi, threading
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, GObject, Gtk
+T = {"en": ("Boot Menu", "Drag to change the order. The marked system starts by itself.", "Waiting time, seconds", "Save", "Saved", "Could not save", "Could not read the boot menu"),
+     "de": ("Startmenü", "Zum Sortieren ziehen. Das markierte System startet von selbst.", "Wartezeit in Sekunden", "Speichern", "Gespeichert", "Speichern fehlgeschlagen", "Startmenü konnte nicht gelesen werden"),
+     "ru": ("Меню загрузки", "Перетащи, чтобы изменить порядок. Отмеченная система запускается сама.", "Время ожидания, секунд", "Сохранить", "Сохранено", "Не удалось сохранить", "Не удалось прочитать меню загрузки")}
+t = T.get(os.environ.get("LANG", "en")[:2], T["en"])
+def root(*a, data=None): return subprocess.run(["pkexec", SELF, *a], input=data, capture_output=True, text=True)
+
+class App(Adw.Application):
+    def __init__(self): super().__init__(application_id="org.calisto.boot")
+    def do_activate(self):
+        if self.get_active_window(): self.get_active_window().present(); return
+        self.win = Adw.ApplicationWindow(application=self, title=t[0], default_width=560, default_height=560)
+        bar = Adw.HeaderBar(); self.save = Gtk.Button(label=t[3], css_classes=["suggested-action"], sensitive=False); self.save.connect("clicked", self.store); bar.pack_start(self.save)
+        view = Adw.ToolbarView(); view.add_top_bar(bar); self.toast = Adw.ToastOverlay(child=view); self.win.set_content(self.toast)
+        page = Adw.PreferencesPage(); view.set_content(page)
+        g = Adw.PreferencesGroup(description=t[1]); page.add(g); self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"]); g.add(self.list)
+        g = Adw.PreferencesGroup(); page.add(g); self.wait = Adw.SpinRow.new_with_range(1, 60, 1); self.wait.set_title(t[2]); g.add(self.wait)
+        self.win.present(); GLib.timeout_add(500, lambda: self.bg(lambda: root("list"), self.show) and False)      # окно пароля должно открыться после нашего
+    def bg(self, work, done): threading.Thread(target=lambda: (lambda r: GLib.idle_add(lambda: done(r) and False))(work()), daemon=True).start()
+    def say(self, s): self.toast.add_toast(Adw.Toast(title=s))
+    def show(self, r):
+        if r.returncode: self.say(t[6]); return
+        d = json.loads(r.stdout); self.wait.set_value(d["timeout"]); group = None
+        for e in d["entries"]:
+            row = Adw.ActionRow(title=GLib.markup_escape_text(e["title"])); row.ident = e["id"]; row.radio = None
+            row.add_prefix(Gtk.Image.new_from_icon_name({"windows": "distributor-logo-windows", "calisto": "distributor-logo-archlinux", "submenu": "preferences-system-time", "settings": "preferences-system"}.get(e["class"], "distributor-logo-" + e["class"])))
+            if e["boot"]:
+                row.radio = Gtk.CheckButton(valign=Gtk.Align.CENTER, active=e["id"] == d["default"], group=group); group = group or row.radio; row.add_prefix(row.radio); row.set_activatable_widget(row.radio)
+            row.add_suffix(Gtk.Image.new_from_icon_name("list-drag-handle-symbolic")); row.set_cursor(Gdk.Cursor.new_from_name("grab"))
+            src = Gtk.DragSource(actions=Gdk.DragAction.MOVE); src.connect("prepare", self.take, row); row.add_controller(src)
+            dst = Gtk.DropTarget.new(Adw.ActionRow, Gdk.DragAction.MOVE); dst.connect("drop", self.drop, row); row.add_controller(dst)
+            self.list.append(row)
+        self.save.set_sensitive(True)
+    def take(self, src, x, y, row): src.set_icon(Gtk.WidgetPaintable.new(row), int(x), int(y)); return Gdk.ContentProvider.new_for_value(row)
+    def drop(self, _, moved, x, y, row):
+        if moved is row: return False
+        i = row.get_index(); self.list.remove(moved); self.list.insert(moved, i); return True
+    def store(self, *_):
+        rows = []; r = self.list.get_first_child()
+        while r: rows.append(r); r = r.get_next_sibling()
+        d = json.dumps({"order": [r.ident for r in rows], "default": next((r.ident for r in rows if r.radio and r.radio.get_active()), ""), "timeout": int(self.wait.get_value())})
+        self.save.set_sensitive(False)
+        self.bg(lambda: root("apply", "set", data=d), lambda r: (self.save.set_sensitive(True), self.say(t[4] if r.returncode == 0 else t[5])))
+App().run(None)

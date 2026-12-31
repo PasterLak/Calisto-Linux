@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Calisto Settings
+Name[de]=Calisto-Einstellungen
+Name[ru]=Настройки Calisto
+Exec=calisto-welcome
+Icon=preferences-system
+Categories=System;Settings;

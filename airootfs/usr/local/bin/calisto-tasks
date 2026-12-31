@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Диспетчер задач: btop в прозрачном окне. Повторный вызов закрывает окно, если оно активно, иначе выводит его вперёд
+[[ $(hyprctl activewindow -j | jq -r .class) == calisto-tasks ]] && exec hyprctl dispatch 'hl.dsp.window.close()'
+if hyprctl clients -j | jq -e 'any(.class == "calisto-tasks")' >/dev/null; then exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^(calisto-tasks)$" })'; fi
+pgrep -u "$UID" -f "class calisto-tasks" >/dev/null && exit 0     # уже запускается: на слабом компьютере окно появляется не сразу
+exec kitty --class calisto-tasks --title "Task Manager" -o font_size=11 -o window_padding_width=8 -o initial_window_width=1240 -o initial_window_height=780 btop

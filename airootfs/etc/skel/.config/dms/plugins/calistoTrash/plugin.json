@@ -1,0 +1,12 @@
+{
+  "id": "calistoTrash",
+  "name": "Calisto Trash",
+  "description": "Opens the trash, right click empties it, files can be dropped on it",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "delete",
+  "permissions": ["settings_read"]
+}

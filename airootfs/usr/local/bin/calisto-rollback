@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Делает снимок основной системой. sudo calisto-rollback [номер]; без номера берёт снимок, с которого загружен компьютер.
+set -euo pipefail
+((EUID == 0)) || exec sudo "$0" "$@"
+n=${1:-$(sed -n 's/.*subvol=\/\?@snapshots\/\([0-9]*\)\/snapshot.*/\1/p' /proc/cmdline)}
+[[ $n =~ ^[0-9]+$ ]] || { snapper -c root list 2>/dev/null || ls /.snapshots; echo "Aufruf: sudo calisto-rollback NUMMER"; exit 1; }
+dev=$(findmnt -no SOURCE /home | sed 's/\[.*//')
+m=$(mktemp -d); mount -o subvolid=5 "$dev" "$m"; trap 'umount "$m"; rmdir "$m"' EXIT
+[[ -d $m/@snapshots/$n/snapshot ]] || { echo "Snapshot $n gibt es nicht."; exit 1; }
+read -rp "Snapshot $n wird zum System. /home bleibt, wie es ist. Weiter? [j/N] " a; [[ $a == [jJyY] ]] || exit 1
+old="@vor-rollback-$(date +%Y%m%d-%H%M%S)"
+mv "$m/@" "$m/$old"
+btrfs subvolume snapshot "$m/@snapshots/$n/snapshot" "$m/@" || { mv "$m/$old" "$m/@"; exit 1; }
+echo "Fertig, bitte neu starten. Das alte System liegt im Subvolume $old."

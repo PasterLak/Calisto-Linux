@@ -1,0 +1,10 @@
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+gtk-theme='adw-gtk3-dark'
+icon-theme='Colloid-Grey-Nord-Dark'
+cursor-theme='capitaine-cursors'
+font-name='Inter 10'
+monospace-font-name='JetBrainsMono Nerd Font 11'
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'

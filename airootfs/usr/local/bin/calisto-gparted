@@ -1,0 +1,5 @@
+#!/bin/sh
+# GParted работает от root через Xwayland, а чужих туда не пускают: на время работы разрешаем root этого компьютера
+xhost +SI:localuser:root >/dev/null
+/usr/bin/gparted "$@"
+xhost -SI:localuser:root >/dev/null

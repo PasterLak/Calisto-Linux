@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Вызывает установщик внутри новой системы: превращает копию живого образа в обычную установку.
+set -x
+export SNAP_PAC_SKIP=y
+# 1. Раскладка, выбранная при установке
+L=$(sed -n 's/.*"XkbLayout" *"\([a-z,]*\)".*/\1/p' /etc/X11/xorg.conf.d/00-keyboard.conf 2>/dev/null | cut -d, -f1)
+if [[ -n $L && $L != de && $L != ru ]]; then
+  sed -i "s/kb_layout = \"de,ru\"/kb_layout = \"$L,de,ru\"/" /etc/skel/.config/hypr/hyprland.lua
+  sed -i "s/XKB_DEFAULT_LAYOUT=de,ru/XKB_DEFAULT_LAYOUT=$L,de,ru/" /etc/greetd/config.toml
+fi
+# Ядро. Calamares распаковывает образ через rsync -S, и у vmlinuz в конце появляется дырка (sparse):
+# с ней GRUB на Btrfs не читает файл. Исправляем сам исходный файл, ведь hooks pacman копируют в /boot именно его.
+# Только dd: cat, cp и install на Btrfs копируют файл вместе с дыркой.
+kernels() {
+  local k
+  for k in /usr/lib/modules/*/; do
+    [[ -f $k/pkgbase ]] || continue
+    dd if="$k/vmlinuz" of="$k/vmlinuz.new" bs=1M status=none && chmod 644 "$k/vmlinuz.new" && mv -f "$k/vmlinuz.new" "$k/vmlinuz"
+    rm -f "/boot/vmlinuz-$(<"$k/pkgbase")"; dd if="$k/vmlinuz" of="/boot/vmlinuz-$(<"$k/pkgbase")" bs=1M status=none
+  done
+}
+kernels
+# Языки: система на выбранном, всегда готовы английский, немецкий и русский. Дата по-английски, но в 24 часа
+for l in en_US en_GB de_DE ru_RU; do grep -q "^$l.UTF-8" /etc/locale.gen || echo "$l.UTF-8 UTF-8" >> /etc/locale.gen; done; locale-gen
+grep -q '^LANG=en_US' /etc/locale.conf && { sed -i '/^LC_TIME=/d' /etc/locale.conf; echo LC_TIME=en_GB.UTF-8 >> /etc/locale.conf; }
+# 2. Ключи и драйвер NVIDIA (Turing и новее: id 1e00+)
+pacman-key --init; pacman-key --populate
+nv=0
+for d in /sys/bus/pci/devices/*; do
+  [[ $(<"$d/vendor") == 0x10de && $(<"$d/class") == 0x03* ]] && (( $(<"$d/device") >= 0x1e00 )) && nv=1
+done
+if ((nv)); then
+  pacman -U --noconfirm /opt/calisto/nvidia/*.pkg.tar.zst
+  systemctl enable nvidia-suspend nvidia-hibernate nvidia-resume
+fi
+# 3. Лишнее от живого образа
+systemctl disable calisto-live
+pacman -Rns --noconfirm calamares mkinitcpio-archiso syslinux memtest86+ memtest86+-efi edk2-shell
+rm -rf /opt/calisto /etc/calamares /etc/mkinitcpio.conf.d/archiso.conf /etc/systemd/system/calisto-live.service \
+  /usr/local/bin/calisto-live /usr/share/applications/calisto-install.desktop
+pacman -Rns --noconfirm gparted
+if ! systemd-detect-virt -q; then   # настоящий компьютер: дополнения виртуальных машин не нужны
+  systemctl disable vmtoolsd vmware-vmblock-fuse vboxservice
+  pacman -Rns --noconfirm open-vm-tools gtkmm3 virtualbox-guest-utils qemu-guest-agent spice-vdagent
+fi
+# 4. Ядро и образ загрузки; последний hook нужен для запуска со снимков
+sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck grub-btrfs-overlayfs)/' /etc/mkinitcpio.conf
+mkinitcpio -P
+# 5. Снимки работают только на Btrfs
+if [[ $(findmnt -no FSTYPE /) == btrfs ]]; then
+  chmod 750 /.snapshots
+  # Calamares сверяет имя "btrfs" с учётом регистра и пропускает подтома, поэтому пишем их сами
+  id=$(findmnt -no UUID /)
+  sed -i '/[[:space:]]btrfs[[:space:]]/d' /etc/fstab
+  for p in /:@ /home:@home /var/cache:@cache /var/log:@log /.snapshots:@snapshots; do
+    printf 'UUID=%s %-12s btrfs subvol=/%s,noatime,compress=zstd:1 0 0\n' "$id" "${p%%:*}" "${p##*:}" >> /etc/fstab
+  done
+else
+  systemctl disable snapper-cleanup.timer grub-btrfsd
+  pacman -Rns --noconfirm snap-pac grub-btrfs
+  sed -i 's/ grub-btrfs-overlayfs//' /etc/mkinitcpio.conf; mkinitcpio -P
+fi
+rm -f /usr/local/bin/calisto-postinstall
+kernels
+# Тема GRUB: тоже через dd, чтобы не было дырок
+(cd /usr/share/calisto/grub && find . -type f | while read -r f; do mkdir -p "/boot/grub/themes/calisto/${f%/*}"; dd if="$f" of="/boot/grub/themes/calisto/$f" bs=1M status=none; done)
+sync
+# Проверка: файлы на месте и ядро без дырок, иначе установщик покажет ошибку
+python3 - <<'PY'
+import os
+for f in ("/boot/vmlinuz-linux", "/boot/initramfs-linux.img"):
+    n = os.path.getsize(f); fd = os.open(f, os.O_RDONLY)
+    assert n > 1e6 and os.lseek(fd, 0, os.SEEK_HOLE) == n, f + ": sparse"
+PY

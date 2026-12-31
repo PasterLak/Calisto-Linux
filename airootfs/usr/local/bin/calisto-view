@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Просмотр фото Calisto: calisto-view [ФАЙЛ ...]. Стрелки листают папку, колесо приближает, мышью двигать, двойной щелчок 1:1, R повернуть, F весь экран, Delete в корзину."""
+import collections, os, pathlib, re, subprocess, sys
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); gi.require_version("Gly", "2"); gi.require_version("GlyGtk4", "2")
+from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, Graphene, Gsk, Gtk
+
+T = {
+ "de": dict(app="Fotos", empty="Keine Bilder", emptyb="Bild hierher ziehen oder öffnen", open="Öffnen", prev="Vorheriges", next="Nächstes", rot="Drehen", full="Vollbild", wall="Als Hintergrundbild", edit="Zuschneiden und bearbeiten", trash="In den Papierkorb", trashed="Im Papierkorb: {}", undo="Rückgängig", bad="Bild lässt sich nicht öffnen"),
+ "ru": dict(app="Фото", empty="Нет картинок", emptyb="Перетащите картинку сюда или откройте", open="Открыть", prev="Предыдущая", next="Следующая", rot="Повернуть", full="Во весь экран", wall="Сделать обоями", edit="Обрезать и изменить", trash="В корзину", trashed="В корзине: {}", undo="Вернуть", bad="Картинка не открывается"),
+ "en": dict(app="Photos", empty="No pictures", emptyb="Drop a picture here or open one", open="Open", prev="Previous", next="Next", rot="Rotate", full="Full screen", wall="Set as wallpaper", edit="Crop and edit", trash="Move to trash", trashed="In the trash: {}", undo="Undo", bad="This picture cannot be opened"),
+}
+t = T.get((os.environ.get("LANG") or "en")[:2], T["en"])
+CSS = """
+.view .dock { border-radius: 99px; padding: 5px 8px; margin: 14px; background: alpha(var(--window-bg-color), .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 6px 18px rgb(0 0 0 / .35); }
+.view .dock button { border-radius: 99px; min-width: 34px; min-height: 34px; padding: 0; }
+.view .dock label { min-width: 52px; font-feature-settings: "tnum"; }
+"""
+natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
+def is_image(p): return (Gio.content_type_guess(p, None)[0] or "").startswith("image/")
+
+class Canvas(Gtk.Widget):
+    """Картинка: масштаб, сдвиг, поворот. zoom 0 значит «вписать в окно»."""
+    def __init__(self, changed):
+        super().__init__(hexpand=True, vexpand=True, overflow=Gtk.Overflow.HIDDEN); self.changed = changed; self.tex = None; self.zoom = 0; self.x = self.y = 0; self.turn = 0; self.at = None
+        s = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL); s.connect("scroll", lambda _, dx, dy: self.scale(1.15 ** -dy, self.at) or True); self.add_controller(s)
+        m = Gtk.EventControllerMotion(); m.connect("motion", lambda _, x, y: setattr(self, "at", (x, y))); self.add_controller(m)
+        d = Gtk.GestureDrag(); d.connect("drag-begin", lambda *_: setattr(self, "start", (self.x, self.y))); d.connect("drag-update", self.drag); self.add_controller(d)
+        c = Gtk.GestureClick(); c.connect("pressed", lambda _, n, x, y: n == 2 and self.toggle((x, y))); self.add_controller(c)
+        z = Gtk.GestureZoom(); z.connect("begin", lambda *_: setattr(self, "z0", self.real())); z.connect("scale-changed", lambda _, k: self.scale(self.z0 * k / self.real(), self.at)); self.add_controller(z)
+
+    def show(self, tex, keep=False):
+        self.tex = tex
+        if not keep: self.zoom = self.x = self.y = self.turn = 0
+        self.queue_draw(); self.changed()
+
+    def size(self): w, h = self.tex.get_width(), self.tex.get_height(); return (h, w) if self.turn % 2 else (w, h)
+    def dpr(self): s = self.get_native() and self.get_native().get_surface(); return s.get_scale() if s else 1
+    def fit(self):          # маленькие картинки не растягиваются
+        w, h = self.size(); return min(self.get_width() / w, self.get_height() / h, 1 / self.dpr()) or .01
+    def real(self): return self.zoom or self.fit() if self.tex else 1
+
+    def scale(self, k, at=None):
+        if not self.tex: return
+        old = self.real(); new = max(min(self.fit(), .05), min(40, old * k))
+        px, py = ((at[0] - self.get_width() / 2, at[1] - self.get_height() / 2) if at else (0, 0)); r = new / old
+        self.x, self.y = px - (px - self.x) * r, py - (py - self.y) * r; self.zoom = 0 if k < 1 and new <= self.fit() else new; self.clamp()
+
+    def toggle(self, at=None):
+        if self.zoom: self.zoom = self.x = self.y = 0; self.clamp()
+        else: self.scale(1 / self.dpr() / self.real(), at)
+
+    def drag(self, _, dx, dy): self.x, self.y = self.start[0] + dx, self.start[1] + dy; self.clamp()
+    def clamp(self):
+        if self.tex:
+            w, h = self.size(); r = self.real(); mx, my = max(0, (w * r - self.get_width()) / 2), max(0, (h * r - self.get_height()) / 2)
+            self.x, self.y = max(-mx, min(mx, self.x)), max(-my, min(my, self.y))
+        self.queue_draw(); self.changed()
+
+    def do_size_allocate(self, w, h, b): GLib.idle_add(lambda: self.clamp() and False)
+    def do_snapshot(self, s):
+        if not self.tex: return
+        r = self.real(); w, h = self.tex.get_width() * r, self.tex.get_height() * r
+        s.save(); s.translate(Graphene.Point().init(self.get_width() / 2 + self.x, self.get_height() / 2 + self.y)); s.rotate(90 * self.turn)
+        s.append_scaled_texture(self.tex, Gsk.ScalingFilter.NEAREST if r * self.dpr() >= 4 else Gsk.ScalingFilter.TRILINEAR, Graphene.Rect().init(-w / 2, -h / 2, w, h)); s.restore()
+
+class Win(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title=t["app"], default_width=1100, default_height=min(740, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60)); self.add_css_class("view"); self.files = []; self.i = 0; self.cache = collections.OrderedDict(); self.anim = 0; self.busy = set(); self.idle = 0
+        self.canvas = Canvas(self.label); self.head = Adw.HeaderBar(); self.name = Adw.WindowTitle(title=t["app"]); self.head.set_title_widget(self.name)
+        b = Gtk.Button(icon_name="document-open-symbolic", tooltip_text=t["open"]); b.connect("clicked", lambda *_: self.dialog()); self.head.pack_start(b)
+        self.dock = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER, valign=Gtk.Align.END); self.dock.add_css_class("dock"); self.pct = Gtk.Button(label=""); self.pct.connect("clicked", lambda *_: self.canvas.toggle())
+        self.buttons()
+        self.page = Adw.StatusPage(title=t["empty"], description=t["emptyb"], icon_name="image-x-generic-symbolic"); over = Gtk.Overlay(child=self.canvas); over.add_overlay(self.page); over.add_overlay(self.dock)
+        self.toast = Adw.ToastOverlay(child=over); self.bars = Adw.ToolbarView(content=self.toast); self.bars.add_top_bar(self.head); self.set_content(self.bars)
+        k = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE); k.connect("key-pressed", self.key); self.add_controller(k)
+        d = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY); d.connect("drop", lambda _, v, x, y: self.open([f.get_path() for f in v.get_files() if f.get_path()]) or True); self.add_controller(d)
+        m = Gtk.EventControllerMotion(); m.connect("motion", lambda *_: self.wake()); self.add_controller(m); self.connect("notify::fullscreened", lambda *_: (self.bars.set_reveal_top_bars(not self.is_fullscreen()), self.wake()))
+        self.label()
+
+    path = property(lambda self: self.files[self.i] if self.files else None)
+    def run(self, *cmd): subprocess.Popen(cmd, start_new_session=True)
+
+    def open(self, paths):
+        """Один файл: листается вся его папка. Несколько: только они."""
+        paths = [os.path.abspath(p) for p in paths]
+        if len(paths) == 1:
+            folder = paths[0] if os.path.isdir(paths[0]) else os.path.dirname(paths[0])
+            try: found = sorted((e.path for e in os.scandir(folder) if is_image(e.name) and not e.name.startswith(".") and e.is_file()), key=lambda p: natural(os.path.basename(p)))
+            except OSError: found = []
+            if not os.path.isdir(paths[0]) and paths[0] not in found: found.insert(0, paths[0])
+            self.files = found; self.i = found.index(paths[0]) if paths[0] in found else 0
+        else: self.files, self.i = paths, 0
+        self.cache.clear(); self.show()
+
+    def dialog(self):
+        d = Gtk.FileDialog(title=t["open"]); f = Gtk.FileFilter(); f.add_mime_type("image/*"); d.set_default_filter(f)
+        if self.path: d.set_initial_folder(Gio.File.new_for_path(os.path.dirname(self.path)))
+        def done(d, r):
+            try: self.open([d.open_finish(r).get_path()])
+            except GLib.Error: pass
+        d.open(self, None, done)
+
+    def go(self, step):
+        if self.files: self.i = (self.i + step) % len(self.files); self.show()
+
+    def show(self):
+        if self.anim: GLib.source_remove(self.anim); self.anim = 0
+        self.page.set_visible(not self.files); self.dock.set_visible(bool(self.files)); p = self.path
+        self.name.set_title(os.path.basename(p) if p else t["app"]); self.name.set_subtitle(f"{self.i + 1} / {len(self.files)}" if p else ""); self.set_title(os.path.basename(p) if p else t["app"])
+        if not p: self.canvas.show(None); return
+        if p in self.cache: self.display(p)
+        else: self.load(p)
+        for s in (1, -1): self.load(self.files[(self.i + s) % len(self.files)])      # соседние заранее: листание без ожидания
+
+    def load(self, p):
+        if p in self.cache or p in self.busy: return
+        self.busy.add(p)
+        def fail(e):
+            self.busy.discard(p); self.cache[p] = None
+            if p == self.path: self.display(p)
+        def frame(img, r):
+            try: f = img.next_frame_finish(r)
+            except GLib.Error as e: return fail(e)
+            self.busy.discard(p); self.cache[p] = (GlyGtk4.frame_get_texture(f), img, f.get_delay())
+            while len(self.cache) > 5:
+                old = next(iter(self.cache))
+                if old == self.path: self.cache.move_to_end(old); continue
+                del self.cache[old]
+            if p == self.path: self.display(p)
+        def ready(l, r):
+            try: l.load_finish(r).next_frame_async(None, frame)
+            except GLib.Error as e: fail(e)
+        Gly.Loader.new(Gio.File.new_for_path(p)).load_async(None, ready)
+
+    def display(self, p):
+        got = self.cache[p]
+        if not got: self.canvas.show(None); self.toast.add_toast(Adw.Toast(title=t["bad"], timeout=3)); return
+        self.canvas.show(got[0])
+        if got[2] > 0: self.play(p, got[1], got[2])
+
+    def play(self, p, img, delay):      # GIF, WebP: следующий кадр просим, когда показан прошлый
+        def frame(img, r):
+            try: f = img.next_frame_finish(r)
+            except GLib.Error: return
+            if p == self.path: self.canvas.show(GlyGtk4.frame_get_texture(f), True); self.play(p, img, f.get_delay())
+        def tick(): self.anim = 0; img.next_frame_async(None, frame); return False
+        if self.anim: GLib.source_remove(self.anim)
+        self.anim = GLib.timeout_add(max(20, delay // 1000), tick)
+
+    def buttons(self):
+        def b(icon, tip, f): w = Gtk.Button(icon_name=icon, tooltip_text=t.get(tip), focusable=False); w.add_css_class("flat"); w.connect("clicked", lambda *_: f()); self.dock.append(w)
+        b("go-previous-symbolic", "prev", lambda: self.go(-1)); b("go-next-symbolic", "next", lambda: self.go(1)); b("zoom-out-symbolic", "", lambda: self.canvas.scale(1 / 1.3))
+        self.pct.add_css_class("flat"); self.pct.set_focusable(False); self.dock.append(self.pct)
+        b("zoom-in-symbolic", "", lambda: self.canvas.scale(1.3)); b("object-rotate-right-symbolic", "rot", self.rotate); b("view-fullscreen-symbolic", "full", self.full)
+        b("preferences-desktop-wallpaper-symbolic", "wall", self.wallpaper); b("document-edit-symbolic", "edit", lambda: self.run("loupe", self.path)); b("user-trash-symbolic", "trash", self.trash)
+
+    def label(self): hasattr(self, "pct") and self.pct.set_label(f"{round(self.canvas.real() * self.canvas.dpr() * 100)}%" if self.canvas.tex else "")
+    def rotate(self): self.canvas.turn = (self.canvas.turn + 1) % 4; self.canvas.zoom = self.canvas.x = self.canvas.y = 0; self.canvas.clamp()
+    def full(self): self.unfullscreen() if self.is_fullscreen() else self.fullscreen()
+    def wallpaper(self): self.run("calisto-wallpaper", self.path)
+
+    def wake(self):                     # во весь экран кнопки прячутся через две секунды
+        self.dock.set_opacity(1); self.set_cursor(None)
+        if self.idle: GLib.source_remove(self.idle); self.idle = 0
+        def hide():
+            self.idle = 0
+            if self.is_fullscreen(): self.dock.set_opacity(0); self.set_cursor_from_name("none")
+            return False
+        if self.is_fullscreen(): self.idle = GLib.timeout_add(2000, hide)
+
+    def trash(self):
+        p = self.path
+        if not p: return
+        try: Gio.File.new_for_path(p).trash(None)
+        except GLib.Error as e: self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(e.message))); return
+        at = self.i; self.files.pop(at); self.cache.pop(p, None); self.i = min(at, max(0, len(self.files) - 1)); self.show()
+        n = Adw.Toast(title=GLib.markup_escape_text(t["trashed"].format(os.path.basename(p))), button_label=t["undo"], timeout=6); n.connect("button-clicked", lambda *_: self.restore(p, at)); self.toast.add_toast(n)
+
+    def restore(self, p, at):           # ищет в корзине последнюю запись с этим путём, чужой файл не перезаписывает
+        root = Gio.File.new_for_uri("trash:///"); best = None
+        try:
+            for i in root.enumerate_children("standard::name,trash::orig-path,trash::deletion-date", 0, None):
+                if i.get_attribute_byte_string("trash::orig-path") == p: best = max(best or ("", ""), (i.get_attribute_string("trash::deletion-date") or "", i.get_name()))
+            if best: root.get_child(best[1]).move(Gio.File.new_for_path(p), Gio.FileCopyFlags.NONE, None, None); self.files.insert(at, p); self.i = at; self.show()
+        except GLib.Error as e: self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(e.message)))
+
+    def key(self, _, v, code, state):
+        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK):
+            ok, _, names = Gdk.Display.get_default().map_keycode(code); f = {Gdk.KEY_o: self.dialog, Gdk.KEY_w: self.close, Gdk.KEY_c: self.copy}
+            hit = next((f[n] for n in names if n in f), None) if ok and not state & Gdk.ModifierType.ALT_MASK else None
+            return bool(hit) and (hit() or True)
+        if v == Gdk.KEY_Escape: self.unfullscreen() if self.is_fullscreen() else self.close(); return True
+        # R и F по месту на клавиатуре, чтобы работали и в русской раскладке
+        ok, _, names = Gdk.Display.get_default().map_keycode(code); names = names if ok else []
+        f = {Gdk.KEY_Left: lambda: self.go(-1), Gdk.KEY_Right: lambda: self.go(1), Gdk.KEY_space: lambda: self.go(1), Gdk.KEY_BackSpace: lambda: self.go(-1), Gdk.KEY_Delete: self.trash, Gdk.KEY_F11: self.full, Gdk.KEY_plus: lambda: self.canvas.scale(1.3), Gdk.KEY_equal: lambda: self.canvas.scale(1.3), Gdk.KEY_minus: lambda: self.canvas.scale(1 / 1.3), Gdk.KEY_0: self.canvas.toggle}.get(v)
+        f = f or (self.rotate if Gdk.KEY_r in names else self.full if Gdk.KEY_f in names else None)
+        if f and (self.files or v == Gdk.KEY_F11): f(); return True
+        return False
+
+    def copy(self): self.canvas.tex and self.get_clipboard().set(self.canvas.tex)
+
+class App(Adw.Application):
+    def __init__(self): super().__init__(application_id="org.calisto.view", flags=Gio.ApplicationFlags.HANDLES_OPEN); self.win = None
+    def do_startup(self):
+        Adw.Application.do_startup(self); Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        c = Gtk.CssProvider(); c.load_from_string(CSS); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), c, 900)
+    def window(self):
+        if not self.win: self.win = Win(self); self.win.connect("destroy", lambda *_: setattr(self, "win", None))
+        return self.win
+    def do_activate(self):
+        w = self.window(); pics = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if not w.files: w.open([pics]) if pics else w.show()
+        w.present()
+    def do_open(self, files, n, hint): w = self.window(); w.open([f.get_path() for f in files if f.get_path()]); w.present()
+
+if __name__ == "__main__": App().run(sys.argv)

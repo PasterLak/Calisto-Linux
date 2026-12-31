@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Update System
+Name[de]=System aktualisieren
+Name[ru]=Обновить систему
+Exec=calisto-update --window
+Icon=system-software-update
+Categories=System;

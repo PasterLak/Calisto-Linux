@@ -1,0 +1,12 @@
+{
+  "id": "calistoCoffee",
+  "name": "Calisto Caffeine",
+  "description": "Keeps the computer awake",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "coffee",
+  "permissions": ["settings_read"]
+}

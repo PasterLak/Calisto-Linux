@@ -1,0 +1,12 @@
+{
+  "id": "calistoBattery",
+  "name": "Calisto Battery",
+  "description": "Charge and power profiles",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "battery_full",
+  "permissions": ["settings_read"]
+}

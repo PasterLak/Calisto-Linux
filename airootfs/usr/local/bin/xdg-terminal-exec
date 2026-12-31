@@ -1,0 +1,4 @@
+#!/bin/sh
+# Через эту команду GLib и меню программ открывают консольные программы (Terminal=true). Без неё они не запускаются вовсе
+while :; do case $1 in --) shift; break;; --*) shift;; *) break;; esac; done
+exec kitty "$@"

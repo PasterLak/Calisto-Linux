@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Name[ru]=Редактор
+Comment=Text and code in a glass window
+Comment[de]=Text und Code im Glasfenster
+Comment[ru]=Текст и код в прозрачном окне
+Exec=calisto-edit %F
+Icon=accessories-text-editor
+Categories=Utility;TextEditor;
+Keywords=text;code;notepad;editor;блокнот;текст;код;
+MimeType=text/plain;text/markdown;text/css;text/csv;text/x-python;text/x-python3;application/x-shellscript;application/json;application/yaml;application/x-yaml;application/toml;application/xml;text/xml;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/rust;text/x-java;text/x-lua;text/x-log;application/javascript;text/javascript;text/x-script.python;text/x-c;text/x-c++;text/x-csharp;text/x-go;text/x-rust;text/x-kotlin;text/x-typescript;application/typescript;text/x-makefile;text/x-cmake;text/x-patch;text/x-diff;text/x-tex;text/x-sql;application/sql;text/x-qml;text/x-meson;text/x-ini;text/tab-separated-values;application/x-php;application/x-ruby;application/x-perl;application/x-zerosize;application/x-desktop;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=GParted
+GenericName=Partition Editor
+GenericName[de]=Partitionen bearbeiten
+GenericName[ru]=Разделы дисков
+Icon=gparted
+Exec=calisto-gparted %f
+Categories=System;Filesystem;
+Keywords=partition;disk;usb;format;Partition;раздел;диск;флешка;
+StartupNotify=true

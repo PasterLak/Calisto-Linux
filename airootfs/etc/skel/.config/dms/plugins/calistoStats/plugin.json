@@ -1,0 +1,12 @@
+{
+  "id": "calistoStats",
+  "name": "Calisto Stats",
+  "description": "CPU temperature and used memory",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Widget.qml",
+  "icon": "thermostat",
+  "permissions": ["settings_read"]
+}

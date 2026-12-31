@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Запускается Hyprland при входе: оболочка, иконки стола, приветствие.
+dbus-update-activation-environment --systemd --all
+systemctl --user start calisto-session.target
+xdg-user-dirs-update
+mkdir -p -m 700 ~/.local/share/Trash/{files,info}    # значок корзины на панели следит за этой папкой
+# Заготовки для «Создать» в меню стола и файлов. Копируются один раз: удалённые не возвращаются
+templates=$(xdg-user-dir TEMPLATES)
+if [[ $templates != "$HOME" && ! -f ~/.config/calisto/templates-done ]]; then
+  mkdir -p "$templates" ~/.config/calisto; cp -n /usr/share/calisto/templates/* "$templates/"; touch ~/.config/calisto/templates-done
+fi
+[[ -d /run/archiso ]] && gio set "$HOME/Desktop/calisto-install.desktop" metadata::trust true
+calisto-desktop &
+calisto-apps --gapplication-service &
+calisto-power &
+dms run &
+[[ -f ~/.config/calisto/welcome-done ]] || { sleep 4; calisto-welcome; } &
+wait
