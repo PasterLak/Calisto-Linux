@@ -8,9 +8,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 DEMO = "--demo" in sys.argv
 SESSION = ["start-hyprland"]
 WALL = "/usr/share/backgrounds/calisto/calisto-12.jpg"
-T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user"),
-     "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer"),
-     "ru": ("Пароль", "Неверный пароль", "Вход…", "Включён Caps Lock", "Перезагрузить", "Выключить", "Сон", "Другой пользователь")}
+T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user", "No answer, please try again"),
+     "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer", "Keine Antwort, bitte noch einmal"),
+     "ru": ("Пароль", "Неверный пароль", "Вход…", "Включён Caps Lock", "Перезагрузить", "Выключить", "Сон", "Другой пользователь", "Нет ответа, попробуй ещё раз")}
 t = T.get(os.environ.get("LANG", "en")[:2], T["en"])
 CSS = """
 window { background: #14141b; color: #e4e4ee; font-family: "Adwaita Sans"; }
@@ -41,7 +41,7 @@ def users():
     return [(p.pw_name, p.pw_gecos.split(",")[0] or p.pw_name) for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000 and not p.pw_shell.endswith(("nologin", "false"))] or [("root", "root")]
 
 class Greetd:
-    def __init__(self): self.s = socket.socket(socket.AF_UNIX); self.s.connect(os.environ["GREETD_SOCK"])
+    def __init__(self): self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(60); self.s.connect(os.environ["GREETD_SOCK"])
     def read(self, n):
         b = b""
         while len(b) < n:
@@ -131,7 +131,10 @@ class App(Adw.Application):
         self.busy = True; self.go.set_sensitive(False); self.pw.set_sensitive(False); self.card.remove_css_class("shake"); self.say(t[2]); u, p = self.users[self.i][0], self.pw.get_text()
         def work():
             try: e = login(u, p)
-            except Exception as x: e = str(x)
+            except Exception as x:
+                e = t[8] if isinstance(x, TimeoutError) else str(x)
+                try: Greetd().ask(type="cancel_session")      # брошенная попытка не должна мешать следующей
+                except Exception: pass
             GLib.idle_add(self.done, e)
         threading.Thread(target=work, daemon=True).start()
 

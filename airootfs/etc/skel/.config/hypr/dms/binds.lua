@@ -40,13 +40,13 @@ hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description =
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 hl.bind("ALT + Tab", calisto.next_window, { description = "Next window" })
 hl.bind("SUPER + left", hl.dsp.focus({ direction = "l" }), { description = "Focus left" })
-hl.bind("SUPER + SHIFT + left", hl.dsp.window.move({ direction = "l" }), { description = "Move window left" })
+hl.bind("SUPER + SHIFT + left", function() calisto.snap("l") end, { description = "Window to the left half" })
 hl.bind("SUPER + right", hl.dsp.focus({ direction = "r" }), { description = "Focus right" })
-hl.bind("SUPER + SHIFT + right", hl.dsp.window.move({ direction = "r" }), { description = "Move window right" })
+hl.bind("SUPER + SHIFT + right", function() calisto.snap("r") end, { description = "Window to the right half" })
 hl.bind("SUPER + up", hl.dsp.focus({ direction = "u" }), { description = "Focus up" })
-hl.bind("SUPER + SHIFT + up", hl.dsp.window.move({ direction = "u" }), { description = "Move window up" })
+hl.bind("SUPER + SHIFT + up", function() calisto.snap("u") end, { description = "Window over the whole desktop" })
 hl.bind("SUPER + down", hl.dsp.focus({ direction = "d" }), { description = "Focus down" })
-hl.bind("SUPER + SHIFT + down", hl.dsp.window.move({ direction = "d" }), { description = "Move window down" })
+hl.bind("SUPER + SHIFT + down", function() calisto.snap("d") end, { description = "Window back to its size" })
 
 -- Arbeitsflächen
 hl.bind("SUPER + 1", hl.dsp.focus({ workspace = "1" }), { description = "Workspace 1" })
