@@ -49,5 +49,8 @@
   },
   "calistoUpdates": {
     "enabled": true
+  },
+  "calistoWindows": {
+    "enabled": true
   }
 }

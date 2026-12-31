@@ -1,0 +1,12 @@
+{
+  "id": "calistoWindows",
+  "name": "Calisto Windows",
+  "description": "Shows all open windows side by side",
+  "version": "1.0.0",
+  "author": "Calisto",
+  "type": "daemon",
+  "capabilities": ["daemon"],
+  "component": "./Daemon.qml",
+  "icon": "select_window",
+  "permissions": ["settings_read"]
+}

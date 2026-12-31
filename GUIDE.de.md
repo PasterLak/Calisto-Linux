@@ -40,7 +40,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | Super+1…3, mit Umschalt | Arbeitsfläche, Fenster dorthin verschieben |
 | Super+4, mit Umschalt | zweiter Monitor, Fenster dorthin verschieben |
 | Super+Strg+←, → | Fenster auf den Nachbarmonitor |
-| Super+Tab, Alt+Tab | Übersicht der Arbeitsflächen, nächstes Fenster |
+| Super+Tab, Super+O, Alt+Tab | Übersicht der Arbeitsflächen, alle Fenster nebeneinander, nächstes Fenster |
 | Super+V | Verlauf der Zwischenablage |
 | Super+W, Super+Umschalt+W | zufälliges Hintergrundbild, Hintergrundbild wählen |
 | Super+Umschalt+C | Koffein: nicht einschlafen |
@@ -62,7 +62,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | tippen, mit zwei Fingern tippen | Klick, Rechtsklick |
 | zwei Finger | scrollen; in Firefox links und rechts: zurück und vor; auf- und zuziehen: Zoom |
 | drei oder vier Finger zur Seite | nächste Arbeitsfläche |
-| drei oder vier Finger hoch, runter | Programme, Programme schließen |
+| drei oder vier Finger hoch, runter | alle Fenster nebeneinander, Programme; die Gegenrichtung schließt sie |
 | vier Finger zusammenziehen | Programme |
 | vier Finger spreizen | Schreibtisch zeigen, noch einmal holt die Fenster zurück |
 

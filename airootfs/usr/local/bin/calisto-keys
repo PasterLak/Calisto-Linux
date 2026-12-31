@@ -21,7 +21,7 @@ TEXT = {
   "Window to the left half": ("Fenster auf die linke Hälfte", "Окно на левую половину"), "Window to the right half": ("Fenster auf die rechte Hälfte", "Окно на правую половину"),
   "Window over the whole desktop": ("Fenster über den ganzen Schreibtisch", "Окно на весь стол"), "Window back to its size": ("Fenster in alter Größe", "Вернуть прежний размер")},
  "desks": {
-  "Workspace overview": ("Übersicht der Arbeitsflächen", "Обзор рабочих столов"), **{f"Workspace {n}": (f"Arbeitsfläche {n}", f"Рабочий стол {n}") for n in "123"},
+  "All windows": ("Alle Fenster", "Все окна"), "Workspace overview": ("Übersicht der Arbeitsflächen", "Обзор рабочих столов"), **{f"Workspace {n}": (f"Arbeitsfläche {n}", f"Рабочий стол {n}") for n in "123"},
   **{f"Move window to workspace {n}": (f"Fenster auf Arbeitsfläche {n}", f"Окно на рабочий стол {n}") for n in "123"},
   "Second monitor": ("Zweiter Monitor", "Второй монитор"), "Move window to the second monitor": ("Fenster auf den zweiten Monitor", "Окно на второй монитор"), "Move window to the left monitor": ("Fenster auf den linken Monitor", "Окно на левый монитор"),
   "Move window to the right monitor": ("Fenster auf den rechten Monitor", "Окно на правый монитор"), "Next workspace": ("Nächste Arbeitsfläche", "Следующий рабочий стол"), "Previous workspace": ("Vorherige Arbeitsfläche", "Предыдущий рабочий стол")},

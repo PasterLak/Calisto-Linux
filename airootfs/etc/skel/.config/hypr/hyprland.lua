@@ -80,8 +80,8 @@ local calisto = require("calisto")
 -- Жесты тачпада как на макбуке. Два пальца (прокрутка, правая кнопка, масштаб щипком, назад и вперёд) понимают сами программы
 for _, n in ipairs({ 3, 4 }) do
 	hl.gesture({ fingers = n, direction = "horizontal", action = "workspace" }) -- между столами
-	hl.gesture({ fingers = n, direction = "up", action = function() calisto.apps(true) end })
-	hl.gesture({ fingers = n, direction = "down", action = function() calisto.apps(false) end })
+	hl.gesture({ fingers = n, direction = "up", action = function() calisto.swipe(true) end })
+	hl.gesture({ fingers = n, direction = "down", action = function() calisto.swipe(false) end })
 end
 hl.gesture({ fingers = 4, direction = "pinchout", action = function() hl.exec_cmd("calisto-apps") end }) -- свести пальцы: меню программ (в Hyprland имена наоборот: pinchin это развести)
 hl.gesture({ fingers = 4, direction = "pinchin", action = calisto.show_desktop }) -- развести: показать стол, ещё раз вернуть окна

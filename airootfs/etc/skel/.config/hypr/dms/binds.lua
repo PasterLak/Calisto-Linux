@@ -21,6 +21,7 @@ hl.bind("SUPER + N", hl.dsp.exec_cmd("dms ipc call notifications toggle"), { des
 hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd("dms ipc call night toggle"), { description = "Night mode" })
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("dms ipc call inhibit toggle"), { description = "Caffeine: stay awake" })
 hl.bind("SUPER + Tab", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), { description = "Workspace overview" })
+hl.bind("SUPER + O", hl.dsp.exec_cmd("dms ipc call calisto-windows toggle"), { description = "All windows" })
 hl.bind("SUPER + L", hl.dsp.exec_cmd("dms ipc call lock lock"), { description = "Lock screen" })
 hl.bind("SUPER + X", hl.dsp.exec_cmd("dms ipc call powermenu toggle"), { description = "Shut down, restart" })
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd("dms ipc call processlist focusOrToggle"), { description = "Processes" })

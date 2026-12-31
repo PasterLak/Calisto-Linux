@@ -40,7 +40,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | Super+1…3, with Shift | workspace, move the window there |
 | Super+4, with Shift | second monitor, move the window there |
 | Super+Ctrl+←, → | window to the next monitor |
-| Super+Tab, Alt+Tab | overview of workspaces, next window |
+| Super+Tab, Super+O, Alt+Tab | overview of workspaces, all windows side by side, next window |
 | Super+V | clipboard history |
 | Super+W, Super+Shift+W | random wallpaper, choose a wallpaper |
 | Super+Shift+C | caffeine: do not sleep |
@@ -62,7 +62,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | tap, tap with two fingers | click, right click |
 | two fingers | scroll; in Firefox left and right go back and forward; pinch zooms |
 | three or four fingers sideways | next workspace |
-| three or four fingers up, down | programs, close them |
+| three or four fingers up, down | all windows side by side, programs; the opposite gesture closes them |
 | pinch with four fingers | programs |
 | spread four fingers | show the desktop, again to bring the windows back |
 
