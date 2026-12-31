@@ -7,7 +7,7 @@ sed -i 's/^hosts:.*/hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!U
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 systemctl enable NetworkManager bluetooth greetd calisto-live ufw cups.socket avahi-daemon \
   tuned tuned-ppd systemd-timesyncd systemd-resolved fstrim.timer paccache.timer snapper-cleanup.timer \
-  grub-btrfsd vmtoolsd vmware-vmblock-fuse vboxservice systemd-oomd
+  grub-btrfsd vmtoolsd vmware-vmblock-fuse vboxservice earlyoom
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber
 fc-cache -r
 rm -f /usr/share/applications/calamares.desktop /usr/share/wayland-sessions/hyprland-uwsm.desktop

@@ -111,6 +111,7 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 | `calisto-update --server АДРЕС` | откуда брать обновления Calisto (`https://…`, `file:///папка`, `off`) |
 | `calisto-office libre` или `craft` | ставит LibreOffice или ArtCraft Office |
 | `calisto-rollback [номер]` | делает снимок основной системой |
+| `sudo calisto-rollback --clean` | удалить старую систему, оставшуюся после отката (через неделю об этом спросит и обновление) |
 | `calisto-plugins` | пересобирает кнопки окон под новую версию Hyprland |
 | `calisto-wallpaper random` | случайные обои |
 | `calisto-settings` | настройки Calisto |

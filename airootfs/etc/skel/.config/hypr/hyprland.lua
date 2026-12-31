@@ -57,6 +57,7 @@ hl.config({
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
 		focus_on_activate = true,
+		allow_session_lock_restore = true,
 	},
 	dwindle = { preserve_split = true },
 	ecosystem = { no_update_news = true, no_donation_nag = true },

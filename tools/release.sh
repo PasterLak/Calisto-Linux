@@ -25,7 +25,13 @@ repo-add -q --sign calisto.db.tar.gz ./*.zst
 for x in db files; do cp --remove-destination calisto.$x.tar.gz calisto.$x; cp --remove-destination calisto.$x.tar.gz.sig calisto.$x.sig; done; rm -f ./*.tar.gz ./*.tar.gz.sig ./*.old*
 # Тот же номер с другим содержимым системы не увидят: pacman сравнивает только номера. FORCE=1, если старый выпуск никуда не выкладывали
 sum() { bsdtar -xOf "$1" --exclude .BUILDINFO --exclude .PKGINFO --exclude .MTREE | sha256sum; }
+needs() { bsdtar -xOf "$1" .PKGINFO | grep -E '^(depend|conflict|replaces|provides) ' | sort | sha256sum; }
 for f in *.zst; do
-  [[ ! -f $out/$f || -n ${FORCE:-} || $(sum "$f") == $(sum "$out/$f") ]] || { echo "СТОП: $f изменился, а номер прежний. Подними VERSION (или pkgrel в его PKGBUILD)."; exit 1; }
+  name=${f%-*-*-*}; new=${f#"$name"-}; new=${new%-*}
+  for o in "$out/$name"-[0-9]*.zst; do
+    [[ -f $o ]] || continue; was=${o##*/}; was=${was#"$name"-}; was=${was%-*}
+    [[ $(vercmp "$new" "$was") -ge 0 || -n ${FORCE:-} ]] || { echo "СТОП: $name $new старше выпущенного $was."; exit 1; }
+  done
+  [[ ! -f $out/$f || -n ${FORCE:-} || $(sum "$f")$(needs "$f") == $(sum "$out/$f")$(needs "$out/$f") ]] || { echo "СТОП: $f изменился, а номер прежний. Подними VERSION (или pkgrel в его PKGBUILD)."; exit 1; }
 done
 mkdir -p "$out"; rm -f "$out"/calisto*; cp ./* "$out/"; du -sh "$out"; ls "$out"

@@ -124,7 +124,8 @@ class Win(Adw.ApplicationWindow):
             try: f = img.next_frame_finish(r)
             except GLib.Error as e: return fail(e)
             self.busy.discard(p); self.cache[p] = (GlyGtk4.frame_get_texture(f), img, f.get_delay())
-            while len(self.cache) > 5:
+            size = lambda: sum(c[0].get_width() * c[0].get_height() * 4 for c in self.cache.values() if c)
+            while len(self.cache) > 1 and (len(self.cache) > 5 or size() > 200 << 20):
                 old = next(iter(self.cache))
                 if old == self.path: self.cache.move_to_end(old); continue
                 del self.cache[old]

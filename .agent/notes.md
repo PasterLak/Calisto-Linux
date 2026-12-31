@@ -71,3 +71,8 @@
 - «Настройки Calisto» держит наготове служба `calisto-welcome --gapplication-service` (около 45 МБ, на машинах меньше 2,5 ГБ не запускается), зовёт её `calisto-settings` по D-Bus. После закрытия окно строится заново, перед показом сверяются `theme.json` и `dms/settings.json`. Настройки оболочки кнопка `calistoSettings` загружает через 15 с после входа.
 - Аватар выбирают на странице `user_accounts` в настройках оболочки. Папку с готовыми картинками подставляет `calistoSettings` через `CacheData.fileBrowserSettings.profile.lastPath`.
 - Команда `pkill -f имя` внутри `vm.py sh` убивает и сам этот вызов, если имя есть дальше в строке: останавливать отдельной командой.
+- `dms run` после падения оболочки сам не поднимается: его держит цикл в `calisto-session`. Вместе с `allow_session_lock_restore` это возвращает экран блокировки, иначе Hyprland показывает «lockscreen app died».
+- Битая картинка в `/var/lib/AccountsService/icons` роняла экран входа в чёрный экран: читать её только под `try`.
+- Nautilus не отдаёт список вкладок по D-Bus. Вкладку корзины закрывает `send_shortcut` Ctrl+W: последняя вкладка закрывает и окно.
+- Слабую видеокарту при первом входе узнаёт `calisto-session` по строкам «Using: OpenGL ES» и «Renderer» в `hyprland.log` (HD3000 это ES 3.0) и ставит среднюю графику.
+- `systemd-oomd` без `ManagedOOM` ничего не делает, поэтому `earlyoom`; параметры в `earlyoom.service.d/calisto.conf`.

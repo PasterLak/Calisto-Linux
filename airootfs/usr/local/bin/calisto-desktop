@@ -17,7 +17,9 @@ desk
 # Пока стол не занял своё имя, вторая команда pcmanfm-qt стала бы главной и закрылась вместе со столом (так было на медленном старте)
 for _ in {1..150}; do owned && break; sleep 0.2; done
 # Если стол упал, поднимаем. calisto-desk перезапускает его сам, поэтому ждём подольше
-{ while sleep 5; do owned || { sleep 3; owned || desk; }; done; } &
+gdbus monitor --session --dest org.pcmanfm.PCManFM | while read -r line; do
+  [[ $line == *"does not have an owner"* ]] && { sleep 3; owned || desk; }
+done &
 last=$(current)
 [[ -f $last ]] && { sleep 2; pcmanfm-qt --profile default --set-wallpaper "$last" --wallpaper-mode zoom; }
 while inotifywait -qq -e close_write,moved_to,create "$state"; do

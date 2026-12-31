@@ -33,7 +33,7 @@ Pill {
             if (files.count > 0)
                 return;
             root.full = false;
-            Quickshell.execDetached(["sh", "-c", `hyprctl clients -j | jq -r '.[] | select(.class == "org.gnome.Nautilus" and (.title | IN("Trash", "Papierkorb", "Корзина"))) | .address' | while read -r a; do hyprctl dispatch "hl.dsp.window.close({ window = \\"address:$a\\" })"; done`]);
+            Quickshell.execDetached(["sh", "-c", `hyprctl clients -j | jq -r '.[] | select(.class == "org.gnome.Nautilus" and (.title | IN("Trash", "Papierkorb", "Корзина"))) | .address' | while read -r a; do hyprctl dispatch "hl.dsp.send_shortcut({ mods = \\"CTRL\\", key = \\"w\\", window = \\"address:$a\\" })"; done`]);
         }
     }
 

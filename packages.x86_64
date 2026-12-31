@@ -164,6 +164,14 @@ calisto-qt-style
 
 # system-config-printer: принтеры, libva-intel-driver: видео на Intel до 2014 года, pika-backup: копии файлов
 system-config-printer
+earlyoom
+hunspell-de
+hunspell-ru
+hunspell-en_us
+wqy-microhei
+simple-scan
+sane-airscan
+networkmanager-openvpn
 libva-intel-driver
 pika-backup
 calisto

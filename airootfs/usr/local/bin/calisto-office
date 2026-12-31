@@ -3,8 +3,8 @@
 [[ $1 == --window ]] && { source /usr/local/lib/calisto/update.sh; window "Calisto Office" calisto-office "$2"; }
 case $1 in
   --has) case $2 in libre) pacman -Q libreoffice-fresh;; craft) pacman -Q wordcraft-bin gridcraft-bin deckcraft-bin;; esac >/dev/null 2>&1; exit;;
-  libre) p=(libreoffice-fresh); case ${LANG:0:2} in ru) p+=(libreoffice-fresh-ru hunspell-ru);; de) p+=(libreoffice-fresh-de hunspell-de hyphen-de);; *) p+=(hunspell-en_us);; esac;;
-  craft) p=(wordcraft-bin gridcraft-bin deckcraft-bin);;
+  libre) p=(libreoffice-fresh ttf-carlito); case ${LANG:0:2} in ru) p+=(libreoffice-fresh-ru hunspell-ru);; de) p+=(libreoffice-fresh-de hunspell-de hyphen-de);; *) p+=(hunspell-en_us);; esac;;
+  craft) p=(wordcraft-bin gridcraft-bin deckcraft-bin ttf-carlito);;
   *) echo "calisto-office libre | craft"; exit 1;;
 esac
 case ${LANG:0:2} in

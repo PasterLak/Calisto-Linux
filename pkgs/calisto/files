@@ -16,6 +16,8 @@ etc/modprobe.d/
 etc/sysctl.d/
 etc/systemd/resolved.conf.d/
 etc/systemd/system/grub-btrfsd.service.d/
+etc/systemd/system/earlyoom.service.d/
+usr/lib/tmpfiles.d/
 etc/systemd/system-preset/
 etc/systemd/user/
 etc/systemd/zram-generator.conf

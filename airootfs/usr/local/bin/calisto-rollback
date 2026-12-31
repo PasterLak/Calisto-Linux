@@ -3,10 +3,22 @@
 set -euo pipefail
 ((EUID == 0)) || exec sudo --preserve-env=LANG "$0" "$@"
 case ${LANG:0:2} in
-  ru) use="Команда: sudo calisto-rollback НОМЕР" none="Такого снимка нет:" ask="Система вернётся к этому снимку, /home останется как есть. Продолжить? [y/N] №" ok="Готово, перезагрузи компьютер. Прежняя система лежит в подтоме";;
-  de) use="Aufruf: sudo calisto-rollback NUMMER" none="Diesen Snapshot gibt es nicht:" ask="Das System kehrt zu diesem Snapshot zurück, /home bleibt. Weiter? [j/N] Nr." ok="Fertig, bitte neu starten. Das alte System liegt im Subvolume";;
-  *)  use="Usage: sudo calisto-rollback NUMBER" none="No such snapshot:" ask="The system returns to this snapshot, /home stays as it is. Continue? [y/N] no." ok="Done, please restart. The old system is in the subvolume";;
+  ru) drop="Перед откатом %s сохранилась старая система, она занимает место. Удалить её? [y/N]" gone="Удалено."; use="Команда: sudo calisto-rollback НОМЕР" none="Такого снимка нет:" ask="Система вернётся к этому снимку, /home останется как есть. Продолжить? [y/N] №" ok="Готово, перезагрузи компьютер. Прежняя система лежит в подтоме";;
+  de) drop="Vom Rollback am %s liegt noch das alte System auf der Platte. Löschen? [j/N]" gone="Gelöscht."; use="Aufruf: sudo calisto-rollback NUMMER" none="Diesen Snapshot gibt es nicht:" ask="Das System kehrt zu diesem Snapshot zurück, /home bleibt. Weiter? [j/N] Nr." ok="Fertig, bitte neu starten. Das alte System liegt im Subvolume";;
+  *)  drop="The old system from the rollback on %s still takes up space. Delete it? [y/N]" gone="Deleted."; use="Usage: sudo calisto-rollback NUMBER" none="No such snapshot:" ask="The system returns to this snapshot, /home stays as it is. Continue? [y/N] no." ok="Done, please restart. The old system is in the subvolume";;
 esac
+if [[ ${1:-} == --clean ]]; then
+  [[ $(findmnt -no FSTYPE /) == btrfs ]] || exit 0
+  dev=$(findmnt -no SOURCE / | sed 's/\[.*//'); limit=$(date -d '7 days ago' +%Y%m%d)
+  m=$(mktemp -d); mount -o subvolid=5 "$dev" "$m"; trap 'umount "$m"; rmdir "$m"' EXIT
+  for d in "$m"/@vor-rollback-*; do
+    day=${d##*/@vor-rollback-}; day=${day%%-*}
+    [[ -d $d && $day =~ ^[0-9]{8}$ && $day < $limit ]] || continue
+    read -rp "$(printf "$drop" "${day:6:2}.${day:4:2}.${day:0:4}") " a
+    if [[ $a == [jJyYдД] ]]; then btrfs subvolume delete -R "$d" >/dev/null && echo "$gone"; fi
+  done
+  exit 0
+fi
 n=${1:-$(sed -n 's/.*subvol=\/\?@snapshots\/\([0-9]*\)\/snapshot.*/\1/p' /proc/cmdline)}
 [[ $n =~ ^[0-9]+$ ]] || { snapper -c root list 2>/dev/null || ls /.snapshots; echo "$use"; exit 1; }
 dev=$(findmnt -no SOURCE /home | sed 's/\[.*//')

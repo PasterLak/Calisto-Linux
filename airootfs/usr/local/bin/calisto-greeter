@@ -7,6 +7,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 DEMO = "--demo" in sys.argv
 SESSION = ["start-hyprland"]
+LAST = "/var/lib/calisto/last-user"
 WALL = "/usr/share/backgrounds/calisto/calisto-12.jpg"
 T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user", "No answer, please try again", "Too many wrong passwords. Try again in {} min"),
      "de": ("Passwort", "Falsches Passwort", "Anmeldung…", "Feststelltaste ist an", "Neu starten", "Herunterfahren", "Bereitschaft", "Anderer Benutzer", "Keine Antwort, bitte noch einmal", "Zu viele falsche Passwörter. Wieder möglich in {} Min."),
@@ -100,7 +101,7 @@ class App(Adw.Application):
         self.win = Gtk.Window(application=self, title="Calisto", child=over); self.win.fullscreen()
         self.pw.connect("activate", self.submit); self.go.connect("clicked", self.submit)
         self.pw.connect("changed", lambda *_: self.pw.get_text() and not self.busy and self.say(self.caps()))
-        self.busy = False; self.pick(0); self.tick(); GLib.timeout_add_seconds(1, self.tick)
+        self.busy = False; self.pick(self.last()); self.tick(); GLib.timeout_add_seconds(1, self.tick)
         self.kb = disp.get_default_seat().get_keyboard()
         if self.kb and hasattr(self.kb, "get_layout_names"):
             for p in ("active-layout-index", "layout-names", "caps-lock-state"): self.kb.connect("notify::" + p, self.keys)
@@ -121,10 +122,17 @@ class App(Adw.Application):
     def tick(self):
         n = GLib.DateTime.new_now_local(); self.time.set_text(n.format("%H:%M")); self.date.set_text(n.format("%A, %-d %B")); return True
 
+    def last(self):
+        try: name = open(LAST).read().strip()
+        except OSError: return 0
+        return next((i for i, (u, _) in enumerate(self.users) if u == name), 0)
+
     def pick(self, i):
         self.i = i % len(self.users); u, full = self.users[self.i]; self.avatar.set_text(full); self.name.set_text(full)
         f = f"/var/lib/AccountsService/icons/{u}"
-        self.avatar.set_custom_image(Gdk.Texture.new_from_filename(f) if os.access(f, os.R_OK) and os.path.isfile(f) else None)
+        try: face = Gdk.Texture.new_from_filename(f) if os.access(f, os.R_OK) and os.path.isfile(f) else None
+        except GLib.Error: face = None
+        self.avatar.set_custom_image(face)
         self.pw.set_text(""); self.pw.grab_focus()
 
     def say(self, text, bad=False): self.note.set_text(text); (self.note.add_css_class if bad else self.note.remove_css_class)("bad")
@@ -142,7 +150,10 @@ class App(Adw.Application):
         threading.Thread(target=work, daemon=True).start()
 
     def done(self, err):
-        if err is None: self.ok = True; self.quit(); return
+        if err is None:
+            try: open(LAST, "w").write(self.users[self.i][0])
+            except OSError: pass
+            self.ok = True; self.quit(); return
         self.pw.set_text(""); self.go.set_sensitive(True); self.pw.set_sensitive(True); self.pw.grab_focus(); self.say(err, True); self.card.add_css_class("shake"); self.busy = False
 
 app = App(); app.run(None); sys.exit(0 if app.ok else 1)

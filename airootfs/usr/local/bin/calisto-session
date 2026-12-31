@@ -13,9 +13,24 @@ if [[ $templates != "$HOME" && ! -f ~/.config/calisto/templates-done ]]; then
 fi
 [[ -d /run/archiso ]] && gio set "$HOME/Desktop/calisto-install.desktop" metadata::trust true
 calisto-desktop &
+if [[ ! -f ~/.config/calisto/first-done && ! -f ~/.config/calisto/gpu-done ]]; then
+  touch ~/.config/calisto/gpu-done
+  gl=$(grep -am1 -oP 'Using: OpenGL ES \K[0-9.]+' "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log")
+  if grep -aqE 'Renderer: (llvmpipe|softpipe)' "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log" || [[ -n $gl && ${gl/./} -lt 32 ]]; then
+    calisto-theme --effects light --files; hyprctl reload >/dev/null
+  fi
+fi
 calisto-apps --gapplication-service &
 calisto-power &
-dms run &
+{
+  fast=0
+  while hyprctl version >/dev/null 2>&1; do
+    if pgrep -u "$UID" -f '^/usr/bin/dms qs -p' >/dev/null; then sleep 5; continue; fi
+    began=$SECONDS; dms run
+    if (( SECONDS - began < 15 )); then (( ++fast < 4 )) || break; else fast=0; fi
+    sleep 1
+  done
+} &
 if [[ ! -f ~/.config/calisto/first-done ]]; then { sleep 4; calisto-welcome --first; } &
 elif [[ ! -f ~/.config/calisto/welcome-done ]]; then { sleep 6; calisto-settings; } & fi
 if (( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) > 2500000 )); then { [[ -f ~/.config/calisto/welcome-done ]] && sleep 8; calisto-welcome --gapplication-service; } & fi

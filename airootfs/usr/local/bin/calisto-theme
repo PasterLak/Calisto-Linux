@@ -103,6 +103,11 @@ def files(st):
         for b in s.get("barConfigs", []): b.update(innerPadding=BARSIZE[st["size"]], spacing=GAP[st["gap"]], bottomGap=GAP[st["gap"]], transparency=look[0], widgetTransparency=look[1], widgetOutlineEnabled=look[2], widgetOutlineColor="surfaceText", widgetOutlineOpacity=.2, widgetOutlineThickness=1, squareCorners=r == 0)
         for w in s.get("desktopWidgetInstances", []):
             if w.get("widgetType") == "calistoClock": w["enabled"] = st["clock"] == "on"
+        if fx < 2:
+            calm = [k for k in ("audioVisualizerEnabled", "scrollTitleEnabled") if s.get(k, True)]
+            s.update(dict.fromkeys(calm, False)); st["calm"] = sorted({*st.get("calm", []), *calm})
+        else: s.update(dict.fromkeys(st.pop("calm", []), True))
+        write(own / "theme.json", json.dumps(st) + "\n")
         write(f, json.dumps(s, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ValueError) as e: print("dms:", e, file=sys.stderr)
     # GTK 4 и 3
