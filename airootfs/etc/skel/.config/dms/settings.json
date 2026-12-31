@@ -84,7 +84,7 @@
         "calistoSettings",
         "calistoPower"
       ],
-      "spacing": 6,
+      "spacing": 0,
       "innerPadding": 6,
       "followInterfaceStyle": false,
       "transparency": 0.55,
@@ -93,7 +93,7 @@
       "widgetStyle": "pills",
       "maximizeDetection": false,
       "popupGapsAuto": true,
-      "bottomGap": 6
+      "bottomGap": 0
     }
   ],
   "acMonitorTimeout": 900,

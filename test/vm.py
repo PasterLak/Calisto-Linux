@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Тестовая виртуалка (запускать в WSL от root).
-vm.py start ISO [--bios] [--disk-only] | stop | shot ИМЯ | key meta_l-ret ... | type ТЕКСТ | click X Y [кнопка] (0..1) | sh КОМАНДА | wait СЕК"""
+vm.py start ISO [--bios] [--disk-only] | stop | shot ИМЯ | key meta_l-ret ... | type ТЕКСТ | click X Y [кнопка] (0..1) | move X Y [X Y ...] | sh КОМАНДА | wait СЕК"""
 import base64, json, os, socket, subprocess, sys, time
 D = "/srv/vm"; os.makedirs(D, exist_ok=True); QMP, GA = f"{D}/qmp", f"{D}/ga"
 OUT = os.environ.get("SHOTS", D)
@@ -63,6 +63,13 @@ elif c == "click":
     qmp({"execute": "input-send-event", "arguments": {"events": [{"type": "abs", "data": {"axis": "x", "value": x}}, {"type": "abs", "data": {"axis": "y", "value": y}}]}}); time.sleep(.15)
     for down in (True, False):
         qmp({"execute": "input-send-event", "arguments": {"events": [{"type": "btn", "data": {"down": down, "button": b}}]}}); time.sleep(.08)
+elif c == "move":
+    p = [int(float(v) * 32767) for v in a]; at = p[:2]
+    for tx, ty in [(p[i], p[i + 1]) for i in range(0, len(p), 2)]:
+        for i in range(1, 13):
+            x, y = (int(s + (e - s) * i / 12) for s, e in zip(at, (tx, ty)))
+            qmp({"execute": "input-send-event", "arguments": {"events": [{"type": "abs", "data": {"axis": k, "value": q}} for k, q in (("x", x), ("y", y))]}}); time.sleep(.02)
+        at = (tx, ty)
 elif c == "drag":       # drag x1 y1 x2 y2
     x1, y1, x2, y2 = map(float, a[:4]); n = int(os.environ.get("STEPS", "20"))   # STEPS=80: плавно, как рукой
     mv = lambda x, y: qmp({"execute": "input-send-event", "arguments": {"events": [{"type": "abs", "data": {"axis": k, "value": int(q * 32767)}} for k, q in (("x", x), ("y", y))]}})

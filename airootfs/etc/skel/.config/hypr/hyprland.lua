@@ -36,7 +36,7 @@ hl.config({
 	},
 	general = {
 		gaps_in = 6,
-		gaps_out = { top = 0, right = 11, bottom = 11, left = 11 }, -- сверху зазор даёт панель (bottomGap в dms/settings.json): 11 точек, как над её значками
+		gaps_out = { top = 0, right = 11, bottom = 11, left = 11 },
 		border_size = T.border,
 		layout = "dwindle",
 		resize_on_border = true, -- размер окна меняется мышкой за край

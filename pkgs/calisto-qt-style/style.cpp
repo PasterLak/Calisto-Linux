@@ -1,7 +1,7 @@
 // Стиль Qt для Calisto: Fusion с закруглёнными полупрозрачными меню.
 // В pcmanfm-qt пункт «Настройки рабочего стола» открывает окно calisto-desk.
 #include <QAction>
-#include <QCoreApplication>
+#include <QApplication>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
@@ -11,11 +11,71 @@
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
 #include <QStylePlugin>
+#include <QTimer>
+#include <QWindow>
+#include <dlfcn.h>
 
 namespace {
+enum Keyboard { None = 0, Exclusive = 1, OnDemand = 2 };
 constexpr int Radius = 14, ItemRadius = 9, Pad = 6, ItemHeight = 32, IconSize = 18, Side = 12, Gap = 11, Arrow = 22;
 
 QColor alpha(QColor c, int a) { c.setAlpha(a); return c; }
+
+class DeskKeyboard : public QObject {
+public:
+    static void attach(QWidget *w) {
+        w->winId();
+        if (QWindow *win = w->windowHandle(); win && !win->property("calisto").toBool()) {
+            win->setProperty("calisto", true);
+            auto *k = new DeskKeyboard(win, w);
+            win->installEventFilter(k);
+            k->request(None);
+        }
+    }
+    bool eventFilter(QObject *, QEvent *e) override {
+        switch (e->type()) {
+        case QEvent::MouseButtonPress:
+            inside = true;
+            if (state != None) break;
+            request(Exclusive);
+            QTimer::singleShot(80, this, [this] { if (state == Exclusive) request(OnDemand); });
+            break;
+        case QEvent::Enter: inside = true; break;
+        case QEvent::Leave: inside = false; later(); break;
+        case QEvent::FocusIn: case QEvent::FocusOut: later(); break;
+        default: break;
+        }
+        return false;
+    }
+
+private:
+    DeskKeyboard(QWindow *w, QWidget *d) : QObject(w), win(w), desk(d) {
+        connect(qApp, &QApplication::focusChanged, this, &DeskKeyboard::later);
+    }
+    void later() { QTimer::singleShot(100, this, &DeskKeyboard::release); }
+    void release() {
+        if (state != OnDemand || QApplication::activePopupWidget()) return;
+        const QWidget *f = QApplication::focusWidget();
+        const bool focused = QGuiApplication::focusWindow() == win, editing = focused && f && (f->inherits("QLineEdit") || f->inherits("QTextEdit") || f->inherits("QPlainTextEdit"));
+        if (!focused || (!inside && !editing)) request(None);
+    }
+    void request(Keyboard k) {
+        using Get = void *(*)(QWindow *);
+        using Set = void (*)(void *, int);
+        static const auto get = reinterpret_cast<Get>(dlsym(RTLD_DEFAULT, "_ZN12LayerShellQt6Window3getEP7QWindow"));
+        static const auto set = reinterpret_cast<Set>(dlsym(RTLD_DEFAULT, "_ZN12LayerShellQt6Window24setKeyboardInteractivityENS0_21KeyboardInteractivityE"));
+        if (!get || !set || k == state) return;
+        state = k;
+        if (void *shell = get(win)) {
+            set(shell, k);
+            for (QWidget *c : desk->findChildren<QWidget *>()) if (c->isVisible()) c->update(0, 0, 1, 1);
+        }
+    }
+    QWindow *win;
+    QWidget *desk;
+    Keyboard state = OnDemand;
+    bool inside = false;
+};
 
 class CalistoStyle : public QProxyStyle {
 public:
@@ -24,6 +84,7 @@ public:
     using QProxyStyle::polish;
     void polish(QWidget *w) override {
         QProxyStyle::polish(w);
+        if (w->isWindow() && w->inherits("PCManFM::DesktopWindow")) DeskKeyboard::attach(w);
         auto *menu = qobject_cast<QMenu *>(w);
         if (!menu) return;
         menu->setAttribute(Qt::WA_TranslucentBackground);

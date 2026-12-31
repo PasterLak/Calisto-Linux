@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""calisto-theme [ТЕМА|auto] [--colors muted|vivid] [--accent auto|ЦВЕТ] [--folders auto|ЦВЕТ] [--icons color|accent|mono] [--size small|normal|large|huge] [--glass strong|soft|off] [--shape round|soft|square] [--bar islands|glass|solid] [--clock on|off] [--border color|thin|off] [--effects full|light|off] [--battery same|full|light|off] [--power ac|battery] [--files] [--list]
+"""calisto-theme [ТЕМА|auto] [--colors muted|vivid] [--accent auto|ЦВЕТ] [--folders auto|ЦВЕТ] [--icons color|accent|mono] [--size small|normal|large|huge] [--gap none|small|normal|large] [--glass strong|soft|off] [--shape round|soft|square] [--bar islands|glass|solid] [--clock on|off] [--border color|thin|off] [--effects full|light|off] [--battery same|full|light|off] [--power ac|battery] [--files] [--list]
 Одна палитра для всего: оболочка, окна, GTK, Qt, терминал, иконки, обои. auto: цвета из обоев. --effects: графика (высокая, средняя, низкая). --battery: какую графику включать от аккумулятора; --power зовёт calisto-power. --files: только записать файлы (для /etc/skel)."""
 import colorsys, json, os, pathlib, re, subprocess, sys
 #        name: (title, base, mantle, crust, surface0, surface1, overlay, text, subtext, accent, accent2, red, green, yellow, peach, teal, pink, icons, wallpaper)
@@ -22,12 +22,13 @@ THEMES = {
 ACCENT = {"purple": ("b69df0", "8fa8f5"), "blue": ("7aa8f7", "6fcbe8"), "teal": ("5fd0c0", "6fb4f0"), "green": ("94d08a", "5fc9b0"), "yellow": ("ecc76f", "f0a070"), "orange": ("f59d62", "ee7f8a"), "red": ("ee7a86", "f0a06a"), "pink": ("f09ac8", "b79cf2"), "grey": ("b4b8c8", "8e93a8")}
 FOLDERS = {"grey": "Grey-Nord", "steel": "Nord", "blue": "Catppuccin", "purple": "Purple-Catppuccin", "teal": "Teal-Catppuccin", "green": "Green-Everforest", "orange": "Orange-Catppuccin", "pink": "Pink-Catppuccin"}
 BARSIZE = {"small": 1, "normal": 6, "large": 11, "huge": 16}     # innerPadding панели: от него зависят высота, значки и текст
+GAP = {"none": -4, "small": 0, "normal": 6, "large": 11}
 SHAPE = {"round": 18, "soft": 10, "square": 0}
 BAR = ("islands", "glass", "solid")
 BORDER = {"color": 2, "thin": 1, "off": 0}
 EFFECTS = {"full": 2, "light": 1, "off": 0}      # off: для слабых компьютеров, без размытия, теней и анимаций
-DEFAULT = {"battery": "same", "colors": "muted", "effects": "full", "border": "thin", "accent": "auto", "folders": "auto", "icons": "color", "size": "normal", "theme": "calisto", "glass": "strong", "shape": "round", "bar": "islands", "clock": "on"}
-VALUES = {"accent": ("auto", *ACCENT), "folders": ("auto", *FOLDERS), "icons": ("color", "accent", "mono"), "size": tuple(BARSIZE), "colors": ("muted", "vivid"), "effects": tuple(EFFECTS), "battery": ("same", *EFFECTS), "border": tuple(BORDER), "glass": ("strong", "soft", "off"), "shape": tuple(SHAPE), "bar": BAR, "clock": ("on", "off")}
+DEFAULT = {"battery": "same", "colors": "muted", "effects": "full", "border": "thin", "accent": "auto", "folders": "auto", "icons": "color", "size": "normal", "gap": "small", "theme": "calisto", "glass": "strong", "shape": "round", "bar": "islands", "clock": "on"}
+VALUES = {"accent": ("auto", *ACCENT), "folders": ("auto", *FOLDERS), "icons": ("color", "accent", "mono"), "size": tuple(BARSIZE), "gap": tuple(GAP), "colors": ("muted", "vivid"), "effects": tuple(EFFECTS), "battery": ("same", *EFFECTS), "border": tuple(BORDER), "glass": ("strong", "soft", "off"), "shape": tuple(SHAPE), "bar": BAR, "clock": ("on", "off")}
 
 def from_wallpaper():
     """Тема «auto»: Material-палитра из текущих обоев, считает matugen."""
@@ -99,7 +100,7 @@ def files(st):
         look = {"islands": (0, min(1, bar + .07), True), "glass": (bar, 0, False), "solid": (1, 0, False)}[st["bar"] if fx or st["bar"] != "glass" else "solid"]
         s["barElevationEnabled"] = st["bar"] == "solid"     # у прозрачной панели тень видна как тёмная полоса под ней
         s.update(blurEnabled=fx > 0, animationDuration=(0, 300, 500)[fx], popoutAnimationDuration=(0, 200, 300)[fx], modalAnimationDuration=(0, 200, 300)[fx])
-        for b in s.get("barConfigs", []): b.update(innerPadding=BARSIZE[st["size"]], transparency=look[0], widgetTransparency=look[1], widgetOutlineEnabled=look[2], widgetOutlineColor="surfaceText", widgetOutlineOpacity=.2, widgetOutlineThickness=1, squareCorners=r == 0)
+        for b in s.get("barConfigs", []): b.update(innerPadding=BARSIZE[st["size"]], spacing=GAP[st["gap"]], bottomGap=GAP[st["gap"]], transparency=look[0], widgetTransparency=look[1], widgetOutlineEnabled=look[2], widgetOutlineColor="surfaceText", widgetOutlineOpacity=.2, widgetOutlineThickness=1, squareCorners=r == 0)
         for w in s.get("desktopWidgetInstances", []):
             if w.get("widgetType") == "calistoClock": w["enabled"] = st["clock"] == "on"
         write(f, json.dumps(s, indent=2, ensure_ascii=False) + "\n")

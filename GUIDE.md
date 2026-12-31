@@ -207,7 +207,9 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 - **Графика от аккумулятора:** `--battery same|full|light|off`. Включается сама, когда вынут кабель, а у розетки возвращается прежняя (следит `calisto-power`).
 - **Обводка окон:** `--border thin|color|off`.
 - **Цвет акцента и папок отдельно:** `--accent auto|purple|blue|teal|green|yellow|orange|red|pink|grey`, `--folders auto|grey|steel|blue|purple|teal|green|orange|pink`.
+- **Фото профиля:** `Calisto Settings`, пункт «Фото профиля»: 16 готовых картинок или своя.
 - **Размер панели:** `--size small|normal|large|huge`.
+- **Отступ над панелью и под ней:** `--gap none|small|normal|large`.
 - **Значки панели:** `--icons color|accent|mono` (разные цвета, цвет акцента, одноцветные). Выключение всегда красное.
 - **Панель, углы, часы на столе:** `--bar islands|glass|solid`, `--shape round|soft|square`, `--clock on|off`.
 - **Меню программ:** `Super+D` или кнопка слева на панели. Иконки переставляются мышкой. Клик мимо окна или Esc закрывает его. Правая кнопка: на рабочий стол, скрыть, показать скрытые. Порядок: `~/.config/calisto/apps.json`.

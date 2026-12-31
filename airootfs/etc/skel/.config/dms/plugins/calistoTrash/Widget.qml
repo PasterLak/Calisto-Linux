@@ -17,6 +17,24 @@ Pill {
         showHidden: true
         showDotAndDotDot: false
         nameFilters: ["*"]
+        onCountChanged: {
+            if (count > 0)
+                root.full = true;
+            else if (root.full)
+                emptied.restart();
+        }
+    }
+    property bool full: false
+
+    Timer {
+        id: emptied
+        interval: 600
+        onTriggered: {
+            if (files.count > 0)
+                return;
+            root.full = false;
+            Quickshell.execDetached(["sh", "-c", `hyprctl clients -j | jq -r '.[] | select(.class == "org.gnome.Nautilus" and (.title | IN("Trash", "Papierkorb", "Корзина"))) | .address' | while read -r a; do hyprctl dispatch "hl.dsp.window.close({ window = \\"address:$a\\" })"; done`]);
+        }
     }
 
     pillClickAction: () => Quickshell.execDetached(["nautilus", "--new-window", "trash:///"])

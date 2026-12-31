@@ -1,0 +1,12 @@
+"$schema" = "https://starship.rs/config-schema.json"
+add_newline = false
+
+[line_break]
+disabled = true
+
+[directory]
+format = "([$path]($style)[$read_only]($read_only_style) )"
+
+[directory.substitutions]
+"~/" = ""
+"~" = ""
