@@ -41,6 +41,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | Super+4, with Shift | second monitor, move the window there |
 | Super+Ctrl+←, → | window to the next monitor |
 | Super+Tab, Super+O, Alt+Tab | overview of workspaces, all windows side by side, next window |
+| Super+P, F7 | displays: position, scale. On a ThinkPad also F9 notifications, F12 Calisto settings |
 | Super+V | clipboard history |
 | Super+W, Super+Shift+W | random wallpaper, choose a wallpaper |
 | Super+Shift+C | caffeine: do not sleep |

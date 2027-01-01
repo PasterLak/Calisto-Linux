@@ -7,7 +7,7 @@ arch=(any)
 license=(GPL-3.0-or-later)
 # Новая программа, без которой стол не полный, дописывается сюда: так она приходит и с обновлением
 depends=(python python-gobject libadwaita gtksourceview5 hyprland dux-shell kitty fish pcmanfm-qt sushi qt6ct xorg-xhost wf-recorder jq lua git
-         librsvg inter-font calisto-icons calisto-qt-style calisto-wallpapers calisto-hyprbars system-config-printer earlyoom hunspell-de hunspell-ru hunspell-en_us wqy-microhei)
+         librsvg inter-font calisto-icons calisto-qt-style calisto-wallpapers calisto-hyprbars system-config-printer earlyoom file-roller hunspell-de hunspell-ru hunspell-en_us wqy-microhei)
 optdepends=('pika-backup: backups' 'simple-scan: scanning' 'networkmanager-openvpn: OpenVPN' 'libva-intel-driver: video on older Intel graphics')
 install=calisto.install
 source=(files.tar)

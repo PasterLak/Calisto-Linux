@@ -157,6 +157,8 @@ class App(Adw.Application):
         Adw.Application.do_startup(self)
         look.follow()
         self.theme = follow_theme()
+        act = Gio.SimpleAction(name="office"); self.add_action(act)
+        act.connect("activate", lambda *_: (self.activate(), self.nav.push(self.office())))
         if self.get_flags() & Gio.ApplicationFlags.IS_SERVICE: self.hold(); GLib.idle_add(self.prepare)
 
     def do_activate(self):
@@ -356,4 +358,6 @@ class App(Adw.Application):
         r.add_prefix(Gtk.Image.new_from_icon_name(icon)); r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         r.connect("activated", lambda *_: run(*cmd)); return r
 
-App().run([a for a in sys.argv if a != "--first"])
+app = App()
+if "--office" in sys.argv: GLib.idle_add(lambda: app.activate_action("office", None))
+app.run([a for a in sys.argv if a not in ("--first", "--office")])

@@ -41,6 +41,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | Super+4, mit Umschalt | zweiter Monitor, Fenster dorthin verschieben |
 | Super+Strg+←, → | Fenster auf den Nachbarmonitor |
 | Super+Tab, Super+O, Alt+Tab | Übersicht der Arbeitsflächen, alle Fenster nebeneinander, nächstes Fenster |
+| Super+P, F7 | Bildschirme: Anordnung, Skalierung. Am ThinkPad auch F9 Mitteilungen, F12 Calisto-Einstellungen |
 | Super+V | Verlauf der Zwischenablage |
 | Super+W, Super+Umschalt+W | zufälliges Hintergrundbild, Hintergrundbild wählen |
 | Super+Umschalt+C | Koffein: nicht einschlafen |

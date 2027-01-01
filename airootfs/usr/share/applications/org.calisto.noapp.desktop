@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calisto: find an app
+Name[de]=Calisto: Programm finden
+Name[ru]=Calisto: найти программу
+Exec=calisto-noapp %F
+Icon=x-office-document
+NoDisplay=true
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.presentation;application/msword;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/rtf;application/epub+zip;
