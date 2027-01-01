@@ -54,11 +54,17 @@ skel() {        # /etc/skel: чистые настройки + цвета тем
   fi
 }
 
+login_lock() {
+  local f=/etc/security/faillock.conf
+  [[ -f $f ]] || return 0
+  sed -i 's/^# *deny = 3$/deny = 5/; s/^# *unlock_time = 600$/unlock_time = 120/' $f
+}
+
 case $1 in
   --grub) grub_menu;;
   --boot) grub_theme --boot;;
   *)
-    skel; grub_menu; grub_theme
+    skel; grub_menu; grub_theme; login_lock
     # kitty: обычный значок терминала вместо кота
     [[ -f /usr/share/applications/kitty.desktop ]] && sed 's/^Icon=.*/Icon=terminal/' /usr/share/applications/kitty.desktop > /usr/local/share/applications/kitty.desktop;;
 esac
