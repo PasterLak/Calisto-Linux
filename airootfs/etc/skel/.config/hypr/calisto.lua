@@ -242,6 +242,96 @@ function M.second(action)
 	if #hl.get_monitors() > 1 then hl.dispatch(action) end
 end
 
+local quiet_bind = hl.bind -- под другим именем, чтобы не попадало в шпаргалку Super+F1
+M.inner = "^eDP"
+M.lid_files = { "/proc/acpi/button/lid/LID/state", "/proc/acpi/button/lid/LID0/state", "/proc/acpi/button/lid/LID1/state" }
+local inner_off = false
+local function lid_closed()
+	for _, n in ipairs(M.lid_files) do
+		local f = io.open(n)
+		if f then
+			local s = f:read("a") or ""
+			f:close()
+			return s:find("closed") ~= nil
+		end
+	end
+	return false
+end
+
+function M.lid()
+	local inner, outer = nil, 0
+	for _, m in ipairs(hl.get_monitors()) do
+		if m.name:find(M.inner) then inner = m.name elseif m.name ~= "FALLBACK" then outer = outer + 1 end
+	end
+	if lid_closed() and outer > 0 then
+		if inner then
+			inner_off = true
+			hl.monitor({ output = inner, disabled = true })
+		end
+	elseif inner_off then
+		inner_off = false
+		hl.exec_cmd("hyprctl reload")
+	end
+end
+
+local away = {}
+local function gather()
+	local ws = hl.get_active_workspace()
+	if #hl.get_monitors() ~= 1 or not ws then return end
+	local target = ws.id >= 1 and ws.id <= 3 and ws.id or 1
+	for _, w in ipairs(hl.get_windows()) do
+		if w.address and w.workspace and w.workspace.id > 3 then
+			local address = "address:" .. w.address
+			away[address] = { to = target }
+			hl.dispatch(hl.dsp.window.move({ workspace = tostring(target), follow = false, window = address }))
+			fit_later(address, 300, true)
+		end
+	end
+	if ws.id > 3 then hl.dispatch(hl.dsp.focus({ workspace = tostring(target) })) end
+end
+local function arrange()
+	local list = hl.get_monitors()
+	if #list < 2 then return end
+	table.sort(list, function(a, b) return a.id < b.id end)
+	local main, outer = list[1], nil
+	for _, m in ipairs(list) do if m.name:find(M.inner) then main = m end end
+	for _, m in ipairs(list) do if m.name ~= main.name then outer = outer or m end end
+	local was, moved = hl.get_active_window(), false
+	for i = 1, 4 do
+		local ws, to = hl.get_workspace(tostring(i)), i < 4 and main.name or outer.name
+		if ws and ws.monitor and ws.monitor.name ~= to then hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(i), monitor = to })) end
+	end
+	local function show(name, ok, want)
+		local ws = hl.get_active_workspace(name)
+		if ws and ok(ws.id) then return end
+		hl.dispatch(hl.dsp.focus({ monitor = name }))
+		hl.dispatch(hl.dsp.focus({ workspace = want }))
+		moved = true
+	end
+	show(outer.name, function(id) return id == 4 end, "4")
+	show(main.name, function(id) return id >= 1 and id <= 3 end, "1")
+	for address, a in pairs(away) do
+		local w = hl.get_window(address)
+		if w and w.workspace and w.workspace.id == a.to then
+			hl.dispatch(hl.dsp.window.move({ workspace = "4", follow = false, window = address }))
+			fit_later(address, 300, true)
+		end
+	end
+	away = {}
+	if moved and was and was.address and hl.get_window("address:" .. was.address) then hl.dispatch(hl.dsp.focus({ window = "address:" .. was.address })) end
+end
+local function monitors_changed(f)
+	return function()
+		hl.timer(M.lid, { timeout = 300, type = "oneshot" })
+		hl.timer(f, { timeout = 1200, type = "oneshot" })
+	end
+end
+hl.on("monitor.removed", monitors_changed(gather))
+hl.on("monitor.added", monitors_changed(arrange))
+for _, s in ipairs({ "on", "off" }) do
+	quiet_bind("switch:" .. s .. ":Lid Switch", function() hl.timer(M.lid, { timeout = 300, type = "oneshot" }) end, { locked = true })
+end
+
 function M.minimize()
 	local w = hl.get_active_window()
 	if w and w.address then hide("address:" .. w.address) end
@@ -276,7 +366,6 @@ local function over_window()
 	return false
 end
 
-local quiet_bind = hl.bind -- под другим именем, чтобы не попадало в шпаргалку Super+F1
 quiet_bind("mouse:272", function() M.on_desktop = not over_window() end, { non_consuming = true })
 hl.on("window.active", function(w)
 	if not w then return end

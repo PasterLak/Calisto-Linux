@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Редактор Calisto: прозрачное окно для текста и кода. calisto-edit [ФАЙЛ ...]
 Ctrl+S сохранить, Ctrl+Shift+S сохранить как, Ctrl+O открыть, Ctrl+N новый, Ctrl+W закрыть вкладку, Ctrl+F найти, Ctrl+H заменить, Ctrl+G к строке, Ctrl+колесо размер."""
-import os, pathlib, sys
+import json, os, pathlib, sys, uuid
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); gi.require_version("GtkSource", "5")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, GtkSource
 sys.path.insert(0, "/usr/local/lib/calisto"); import look, minimize
 
 OWN = pathlib.Path.home() / ".config/calisto"
+DRAFTS = pathlib.Path(GLib.get_user_state_dir()) / "calisto/drafts"
 T = {
- "de": dict(new="Unbenannt", find="Suchen", repl="Ersetzen durch", one="Ersetzen", all="Alle", save="Speichern", saveas="Speichern unter …", open="Öffnen", drop="Verwerfen", cancel="Abbrechen", ask="Änderungen speichern?", askb="„{}“ wurde geändert.", err="Fehler", changed="Die Datei wurde außerhalb geändert. Neu laden?", reload="Neu laden", over="Überschreiben", plain="Text", go="Zeile"),
- "ru": dict(new="Без имени", find="Найти", repl="Заменить на", one="Заменить", all="Все", save="Сохранить", saveas="Сохранить как…", open="Открыть", drop="Не сохранять", cancel="Отмена", ask="Сохранить изменения?", askb="Файл «{}» изменён.", err="Ошибка", changed="Файл изменён другой программой.", reload="Загрузить заново", over="Записать поверх", plain="Текст", go="Строка"),
- "en": dict(new="Untitled", find="Find", repl="Replace with", one="Replace", all="All", save="Save", saveas="Save as…", open="Open", drop="Discard", cancel="Cancel", ask="Save changes?", askb="“{}” has been changed.", err="Error", changed="The file was changed by another program.", reload="Reload", over="Overwrite", plain="Text", go="Line"),
+ "de": dict(new="Unbenannt", find="Suchen", repl="Ersetzen durch", one="Ersetzen", all="Alle", save="Speichern", saveas="Speichern unter …", open="Öffnen", drop="Verwerfen", cancel="Abbrechen", ask="Änderungen speichern?", askb="„{}“ wurde geändert.", err="Fehler", changed="Die Datei wurde außerhalb geändert. Neu laden?", reload="Neu laden", over="Überschreiben", plain="Text", back="Nicht gespeicherter Text wurde wiederhergestellt", go="Zeile"),
+ "ru": dict(new="Без имени", find="Найти", repl="Заменить на", one="Заменить", all="Все", save="Сохранить", saveas="Сохранить как…", open="Открыть", drop="Не сохранять", cancel="Отмена", ask="Сохранить изменения?", askb="Файл «{}» изменён.", err="Ошибка", changed="Файл изменён другой программой.", reload="Загрузить заново", over="Записать поверх", plain="Текст", back="Несохранённый текст восстановлен", go="Строка"),
+ "en": dict(new="Untitled", find="Find", repl="Replace with", one="Replace", all="All", save="Save", saveas="Save as…", open="Open", drop="Discard", cancel="Cancel", ask="Save changes?", askb="“{}” has been changed.", err="Error", changed="The file was changed by another program.", reload="Reload", over="Overwrite", plain="Text", back="Unsaved text was restored", go="Line"),
 }
 t = T.get((os.environ.get("LANG") or "en")[:2], T["en"])
 CSS = """
@@ -44,13 +45,38 @@ def branch(path):
 class Doc(Gtk.ScrolledWindow):
     """Один файл: вкладка."""
     def __init__(self, win, path=None):
-        super().__init__(vexpand=True, hexpand=True); self.win = win; self.file = GtkSource.File(); self.loading = False
+        super().__init__(vexpand=True, hexpand=True); self.win = win; self.file = GtkSource.File(); self.loading = False; self.draft = DRAFTS / (uuid.uuid4().hex + ".json"); self.timer = 0; self.restore = None
         self.buf = GtkSource.Buffer(); self.view = v = GtkSource.View(buffer=self.buf, monospace=True, show_line_numbers=True, highlight_current_line=True, auto_indent=True, insert_spaces_instead_of_tabs=True, tab_width=4, smart_backspace=True, left_margin=8, right_margin=16, top_margin=8, bottom_margin=240)
         v.get_space_drawer().set_enable_matrix(False); self.set_child(v); self.buf.set_highlight_matching_brackets(True); self.scheme()
         self.search = GtkSource.SearchContext.new(self.buf, GtkSource.SearchSettings(wrap_around=True)); self.search.set_highlight(True); self.search.connect("notify::occurrences-count", lambda *_: win.count())
-        self.buf.connect("modified-changed", lambda *_: win.refresh()); self.buf.connect("notify::cursor-position", lambda *_: win.refresh())
+        self.buf.connect("changed", self.touched)
+        self.buf.connect("modified-changed", lambda *_: (win.refresh(), self.touched())); self.buf.connect("notify::cursor-position", lambda *_: win.refresh())
         if path: self.load(path)
         else: self.language()
+
+    def touched(self, *_):
+        if self.timer: GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add(1000, self.keep)
+
+    def keep(self):
+        self.timer = 0
+        if self.loading: return False
+        try:
+            if not self.buf.get_modified(): self.draft.unlink(missing_ok=True); return False
+            DRAFTS.mkdir(parents=True, exist_ok=True, mode=0o700); tmp = self.draft.with_suffix(".tmp")
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf8") as f: json.dump({"path": self.path, "text": self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), True)}, f, ensure_ascii=False)
+            tmp.replace(self.draft)
+        except OSError: pass
+        return False
+
+    def forget(self):
+        if self.timer: GLib.source_remove(self.timer); self.timer = 0
+        self.draft.unlink(missing_ok=True)
+
+    def revive(self):
+        text, self.restore = self.restore, None
+        if text is None: return
+        self.buf.begin_user_action(); self.buf.delete(*self.buf.get_bounds()); self.buf.insert(self.buf.get_start_iter(), text); self.buf.end_user_action(); self.buf.set_modified(True); self.buf.place_cursor(self.buf.get_start_iter())
 
     def scheme(self):
         m = GtkSource.StyleSchemeManager(); m.prepend_search_path(str(OWN / "editor")); self.buf.set_style_scheme(m.get_scheme("calisto") or m.get_scheme("Adwaita-dark"))
@@ -72,14 +98,14 @@ class Doc(Gtk.ScrolledWindow):
 
     def load(self, path):
         self.file.set_location(Gio.File.new_for_path(path)); self.git = branch(path)
-        if not os.path.exists(path): self.language(); return       # новый файл с заданным именем
+        if not os.path.exists(path): self.revive(); self.language(); return       # новый файл с заданным именем
         self.loading = True; self.view.set_editable(False)
         def done(l, r):
             self.loading = False
             try: l.load_finish(r)
             except GLib.Error as e:                                # не прочитался: правка запрещена, чтобы не записать пустоту поверх
-                self.file.set_location(None); self.view.set_editable(True); self.buf.set_modified(False); self.win.say(e.message); self.win.refresh(); return
-            self.view.set_editable(os.access(path, os.W_OK)); self.buf.set_modified(False); self.buf.place_cursor(self.buf.get_start_iter()); self.language(); self.win.refresh(); self.win.focus_text()
+                self.file.set_location(None); self.view.set_editable(True); self.buf.set_modified(False); self.revive(); self.win.say(e.message); self.win.refresh(); return
+            self.view.set_editable(os.access(path, os.W_OK)); self.buf.set_modified(False); self.buf.place_cursor(self.buf.get_start_iter()); self.revive(); self.language(); self.win.refresh(); self.win.focus_text()
         GtkSource.FileLoader.new(self.buf, self.file).load_async(GLib.PRIORITY_DEFAULT, None, None, None, done)
 
     def save(self, then=None, force=False, to=None):
@@ -93,7 +119,7 @@ class Doc(Gtk.ScrolledWindow):
             except GLib.Error as e:
                 if e.matches(GtkSource.file_saver_error_quark(), GtkSource.FileSaverError.EXTERNALLY_MODIFIED): return self.win.ask(t["changed"], self.name, [("cancel", t["cancel"]), ("reload", t["reload"]), ("over", t["over"])], lambda a: self.load(self.path) if a == "reload" else self.save(then, True) if a == "over" else None)
                 return self.win.say(e.message)
-            self.buf.set_modified(False); self.git = branch(self.path); self.view.set_editable(True); self.language(); self.win.refresh(); then and then()
+            self.buf.set_modified(False); self.forget(); self.git = branch(self.path); self.view.set_editable(True); self.language(); self.win.refresh(); then and then()
         s.save_async(GLib.PRIORITY_DEFAULT, None, None, None, done)
 
     def save_as(self, then=None):
@@ -126,6 +152,18 @@ class Win(Adw.ApplicationWindow):
     @property
     def doc(self): p = self.tabs.get_selected_page(); return p.get_child() if p else None
     def docs(self): return [self.tabs.get_nth_page(i).get_child() for i in range(self.tabs.get_n_pages())]
+
+    def drafts(self):
+        found = []
+        for p in sorted(DRAFTS.glob("*.json"), key=lambda p: p.stat().st_mtime) if DRAFTS.is_dir() else []:
+            try: d = json.loads(p.read_text(encoding="utf8")); found.append((p, d["path"], d["text"]))
+            except (OSError, ValueError, KeyError, TypeError): continue
+        for p, path, text in found:
+            d = Doc(self); d.draft = p; d.restore = text
+            if path: d.load(path)
+            else: d.revive()
+            self.tabs.append(d)
+        if found: self.tabs.set_selected_page(self.tabs.get_nth_page(0)); self.refresh(); self.say(t["back"])
 
     def add(self, path=None):
         d = Doc(self, path); self.tabs.set_selected_page(self.tabs.append(d)); self.refresh(); d.view.grab_focus(); return d
@@ -172,6 +210,7 @@ class Win(Adw.ApplicationWindow):
     def close_page(self, _, page):
         d = page.get_child()
         def end(ok):
+            if ok: d.forget()
             self.tabs.close_page_finish(page, ok)
             if ok and not self.tabs.get_n_pages(): self.closing = True; self.close()
             elif ok and self.closing: self.close()
@@ -260,7 +299,7 @@ class App(Adw.Application):
     def size(self, step): self.pt = max(7, min(32, self.pt + step)) if step else 12; self.css.load_from_string(CSS % self.pt)
 
     def window(self):
-        if not self.win: self.win = Win(self); self.win.connect("destroy", lambda *_: setattr(self, "win", None))
+        if not self.win: self.win = Win(self); self.win.connect("destroy", lambda *_: setattr(self, "win", None)); self.win.drafts()
         return self.win
 
     def do_activate(self):

@@ -126,7 +126,7 @@ Everything is in Calisto Settings, "Appearance". The same works in the terminal:
 
 Firefox, Nautilus (files), kitty (terminal), Calisto editor and photo viewer, Loupe (crop photos), Celluloid (video), Amberol (music), calculator, Snapshot (camera), Iotas (notes), Fragments (torrents), Papers (PDF), document scanner, Bazaar (store).
 
-**Editor:** Ctrl+S save, Ctrl+Shift+S save as, Ctrl+O open, Ctrl+T new tab, Ctrl+W close, Ctrl+F find, Ctrl+H replace, Ctrl+G go to line, Ctrl+wheel text size.
+**Editor:** Ctrl+S save, Ctrl+Shift+S save as, Ctrl+O open, Ctrl+T new tab, Ctrl+W close, Ctrl+F find, Ctrl+H replace, Ctrl+G go to line, Ctrl+wheel text size. Unsaved text is not lost: after a shutdown or crash the editor opens it again.
 
 **Photos:** the arrows go through the folder, the wheel zooms, a double click shows 1:1, R rotates, F full screen, Delete moves to the trash, Ctrl+C copies.
 
@@ -138,6 +138,8 @@ Firefox, Nautilus (files), kitty (terminal), Calisto editor and photo viewer, Lo
 
 - **Power:** saver, balanced and performance are in the battery icon. Calisto Settings has separate choices for mains and battery.
 - **Protect the battery:** Calisto Settings, "Protect the battery": choose a limit and press "Apply to hardware". If the laptop cannot do this, the window says so.
+- **External monitor:** desktops 1–3 are on the laptop, desktop 4 on the monitor. Unplug it and its windows move to the laptop, plug it in and they return. With the lid closed only the external screen is used.
+- **Low battery:** a warning at 5 %, the laptop turns itself off at 2 %.
 - **Fingerprint:** if there is a reader, Calisto Settings shows "Fingerprint". Record a finger there, then the lock screen accepts it. Logging in still needs the password.
 - **Firmware:** `fwupdmgr update`.
 

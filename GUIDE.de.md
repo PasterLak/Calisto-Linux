@@ -126,7 +126,7 @@ Alles steht in den Calisto-Einstellungen unter „Aussehen“. Im Terminal geht 
 
 Firefox, Nautilus (Dateien), kitty (Terminal), Editor und Bildbetrachter von Calisto, Loupe (Fotos zuschneiden), Celluloid (Video), Amberol (Musik), Taschenrechner, Snapshot (Kamera), Iotas (Notizen), Fragments (Torrents), Papers (PDF), Dokumentenscanner, Bazaar (Programme laden).
 
-**Editor:** Strg+S speichern, Strg+Umschalt+S speichern unter, Strg+O öffnen, Strg+T neuer Tab, Strg+W schließen, Strg+F suchen, Strg+H ersetzen, Strg+G zur Zeile, Strg+Mausrad Schriftgröße.
+**Editor:** Strg+S speichern, Strg+Umschalt+S speichern unter, Strg+O öffnen, Strg+T neuer Tab, Strg+W schließen, Strg+F suchen, Strg+H ersetzen, Strg+G zur Zeile, Strg+Mausrad Schriftgröße. Nicht gespeicherter Text geht nicht verloren: Nach dem Ausschalten oder einem Absturz öffnet ihn der Editor wieder.
 
 **Fotos:** Die Pfeiltasten blättern im Ordner, das Mausrad zoomt, ein Doppelklick zeigt 1:1, R dreht, F Vollbild, Entf in den Papierkorb, Strg+C kopiert.
 
@@ -138,6 +138,8 @@ Firefox, Nautilus (Dateien), kitty (Terminal), Editor und Bildbetrachter von Cal
 
 - **Energie:** Sparen, Ausgewogen und Höchstleistung stecken im Akkusymbol. In den Calisto-Einstellungen wählst du getrennt für Netzteil und Akku.
 - **Akku schonen:** In den Calisto-Einstellungen „Akku schonen“ öffnen, die Grenze wählen und auf „Apply to hardware“ drücken. Kann der Laptop das nicht, steht es dort.
+- **Externer Monitor:** Arbeitsflächen 1–3 sind auf dem Laptop, 4 auf dem Monitor. Beim Abziehen wandern die Fenster auf den Laptop, beim Anstecken zurück. Bei geschlossenem Deckel läuft nur der externe Bildschirm.
+- **Akku fast leer:** Warnung bei 5 %, bei 2 % schaltet sich der Laptop aus.
 - **Fingerabdruck:** Gibt es einen Leser, zeigen die Calisto-Einstellungen „Fingerabdruck“. Dort nimmst du einen Finger auf, danach nimmt ihn der Sperrbildschirm an. Beim Anmelden bleibt das Passwort.
 - **Firmware:** `fwupdmgr update`.
 

@@ -14,9 +14,29 @@ now() {
   done
   [[ $battery ]] && echo battery || echo ac
 }
+charge() {
+  local d type scope n
+  for d in /sys/class/power_supply/*/; do
+    read -r type 2>/dev/null < "$d/type" && [[ $type == Battery ]] || continue
+    scope=; [[ -e $d/scope ]] && read -r scope < "$d/scope"
+    [[ $scope != Device ]] && read -r n 2>/dev/null < "$d/capacity" && { echo "$n"; return; }
+  done
+  echo 100
+}
 [[ $1 == --now ]] && { now; exit; }
+case ${LANG:0:2} in
+  ru) low="Заряд %s %%: скоро выключение" body="При 2 %% ноутбук выключится сам. Сохрани работу и подключи зарядку.";;
+  de) low="Akku %s %%: Gleich wird ausgeschaltet" body="Bei 2 %% schaltet sich der Laptop aus. Bitte speichern und das Ladegerät anschließen.";;
+  *)  low="Battery %s %%: turning off soon" body="At 2 %% the laptop turns itself off. Save your work and connect the charger.";;
+esac
 exec 9>"$XDG_RUNTIME_DIR/calisto-power.lock"; flock -n 9 || exit 0
-last=
-check() { local n; n=$(now); [[ $n == "$last" ]] || { last=$n; calisto-theme --power "$n" 9>&-; }; }
+last= warned=
+warn() {
+  local n; n=$(charge)
+  if [[ $last != battery ]] || (( n > 5 )); then warned=; return; fi
+  [[ $warned ]] && return
+  warned=1; notify-send -u critical -a Calisto -i battery-caution "$(printf "$low" "$n")" "$(printf "$body")" 9>&-
+}
+check() { local n; n=$(now); [[ $n == "$last" ]] || { last=$n; calisto-theme --power "$n" 9>&-; }; warn; }
 check
 while read -r _; do check; done < <(exec 9>&-; exec udevadm monitor --udev --subsystem-match=power_supply)

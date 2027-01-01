@@ -11,13 +11,14 @@ grep -q '^\[calisto\]' /etc/pacman.conf || own=(--ignore "$(pacman -Qq | grep -E
 
 # upgrade ПАРАМЕТРЫ yay: обновляет систему (и ставит названное), разбирается с остатками прошлого обрыва
 upgrade() {
-  local lock=/var/lib/pacman/db.lck a rc broken=
+  local lock=/var/lib/pacman/db.lck a rc broken= awake=(systemd-inhibit --what=sleep:handle-lid-switch --who="Calisto Update" --why="Installing packages")
+  "${awake[@]}" true 2>/dev/null || awake=(env)
   if [[ -e $lock ]] && pgrep -x pacman >/dev/null; then echo -e "\e[1;33m$lk_busy\e[0m"; while pgrep -x pacman >/dev/null; do sleep 1; done; sleep 1; fi
   if [[ -e $lock ]] && ! pgrep -x pacman >/dev/null; then
     read -rp "$lk_ask" a; [[ -z $a || $a == [yYjJдД]* ]] || return 1
     sudo rm -f "$lock" || return 1; broken=1
   fi
-  yay -Syu --answerupgrade None "${own[@]}" "$@"; rc=$?
+  "${awake[@]}" yay -Syu --answerupgrade None "${own[@]}" "$@"; rc=$?
   if [[ $broken && $rc == 0 ]]; then echo -e "\e[1;33m$lk_fix\e[0m"; sudo pacman -S --noconfirm "$(cat "/usr/lib/modules/$(uname -r)/pkgbase" 2>/dev/null || echo linux)"; rc=$?; fi
   return $rc
 }

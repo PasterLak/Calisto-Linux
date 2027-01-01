@@ -74,5 +74,13 @@ key("meta_l-o", 1.2); c = W / 2; drag(W * .3, H * .6, c + 18 + 116 * W / H, 70);
 check("обзор: окно на стол 3", sorted(w["workspace"]["name"] for w in ask("clients")) == ["1", "3"], [w["workspace"] for w in ask("clients")])
 key("3", 1); check("обзор: клавиша 3", ask("activeworkspace")["name"] == "3" and not overview(), ask("activeworkspace"))
 do('hl.dsp.focus({ workspace = "1" })'); e = user("hyprctl configerrors").strip(); check("ошибок в настройках нет", not e, e)
+spot = lambda: {w["name"]: w["activeWorkspace"]["name"] for w in ask("monitors")}
+M1 = m["name"]; user("hyprctl output create headless TEST-2")
+check("второй экран: стол 4", until(lambda: spot() == {M1: "1", "TEST-2": "4"}, 6), spot())
+do('hl.dsp.window.move({ workspace = "4", follow = false, window = "title:AAA" })'); time.sleep(.5); user("hyprctl output remove TEST-2")
+check("экран отключён: окно вернулось", until(lambda: win("AAA")["workspace"]["id"] <= 3, 6), win("AAA")["workspace"])
+time.sleep(.5); user("hyprctl output create headless TEST-2")
+check("экран снова подключён", until(lambda: spot() == {M1: "1", "TEST-2": "4"} and win("AAA")["workspace"]["name"] == "4", 6), (spot(), win("AAA")["workspace"]))
+user("hyprctl output remove TEST-2")
 for t in "AAA", "BBB": do(f'hl.dsp.window.close({{ window = "title:{t}" }})')
 print("OK windows" if not bad else f"FAIL {len(bad)}: " + ", ".join(bad)); sys.exit(bool(bad))
