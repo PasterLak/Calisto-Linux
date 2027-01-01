@@ -24,6 +24,7 @@ Calisto это образ Arch Linux: Hyprland (конфиг на Lua) + DankMat
 |---|---|
 | Быстрая проверка логики | `python test/apps_test.py`, `python test/migrate_test.py` (можно в Windows) |
 | Выпуск обновления | поднять `VERSION`, `bash tools/release.sh`: подписанный репозиторий в `../repo`. На сервер выкладывать только по просьбе: `bash tools/publish.sh` из Git Bash заменяет ветку `packages` на GitHub, исходники уходят обычным `git push origin main` |
+| Проверка окон (щелчки, края, обзор), ~45 с | `python3 test/windows_test.py`, когда в тестовой машине выполнен вход. Закрывает открытые там окна |
 | Тестовая машина | `python3 test/vm.py start ISO`, `up`, затем `shot`, `key`, `click`, `drag`, `sh` |
 | Положить правки в машину без сборки ISO | `bash test/push.sh [пакет…]` |
 | Собрать пакет | `bash tools/pkg.sh ИМЯ`, журнал `/srv/ИМЯ.log` |

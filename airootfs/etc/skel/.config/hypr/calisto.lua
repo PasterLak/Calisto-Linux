@@ -129,6 +129,41 @@ local function next_cell(cell, d)
 	return cell.v == "b" and "minimize" or { h = cell.h, v = not cell.v and "b" or nil }
 end
 
+local function area(w)
+	local m, r = w.monitor, w.monitor.reserved
+	return m.x + r.left + 11, m.x + m.width / m.scale - r.right - 11, m.y + r.top + EDGE + (has_bar(w.class) and 36 or 0), m.y + m.height / m.scale - r.bottom - 11
+end
+
+local function occupy(w, cell)
+	local address, s = "address:" .. w.address, snapped[w.address]
+	if not (s and (not s.now or same(s.now, place(w)))) then s = { before = place(w) }; snapped[w.address] = s end
+	local left, right, top, bottom = area(w)
+	local half = math.floor((right - left - 11) / 2)
+	local tall = math.floor((bottom - top - 11 - (has_bar(w.class) and 36 or 0)) / 2)
+	s.cell, s.now = cell, nil
+	put(address, { x = cell.h == "r" and right - half or left, y = cell.v == "b" and bottom - tall or top, w = cell.h == "f" and right - left or half, h = cell.v and tall or bottom - top })
+	fit_later(address, 120, true)
+	hl.timer(function() local now = hl.get_window(address); if now and snapped[w.address] == s and s.cell == cell then s.now = place(now) end end, { timeout = 250, type = "oneshot" })
+end
+
+function M.dropped(address)
+	local w, c = hl.get_window(address), hl.get_cursor_pos()
+	if not (w and c and w.monitor and w.floating) or w.pinned or not M.floating or (w.fullscreen or 0) ~= 0 then return end
+	local m = w.monitor
+	local x, y, mw, mh = c.x - m.x, c.y - m.y, m.width / m.scale, m.height / m.scale
+	local side = x <= 4 and "l" or x >= mw - 5 and "r" or nil
+	if side then
+		return occupy(w, { h = side, v = y < mh * 0.15 and "t" or y > mh * 0.85 and "b" or nil })
+	end
+	if y <= 4 then return occupy(w, { h = "f" }) end
+	local s, p = snapped[w.address], place(w)
+	if s and s.now and s.now.w == p.w and s.now.h == p.h and math.abs(s.now.x - p.x) + math.abs(s.now.y - p.y) > 40 then
+		snapped[w.address] = nil
+		put(address, { x = c.x - s.before.w * (c.x - p.x) / p.w, y = p.y, w = s.before.w, h = s.before.h })
+		fit_later(address, 120, true)
+	end
+end
+
 function M.snap(direction, windows)
 	local w = hl.get_active_window()
 	if not (w and w.address and w.monitor) or w.pinned then return end
@@ -154,17 +189,7 @@ function M.snap(direction, windows)
 		if s then put(address, s.before); snapped[w.address] = nil; fit_later(address, 200, true) end
 		return
 	end
-	if not (s and (not s.now or same(s.now, place(w)))) then s = { before = place(w) }; snapped[w.address] = s end -- после мышки прежнее место уже другое
-	local m, r = w.monitor, w.monitor.reserved
-	local left, right = m.x + r.left + 11, m.x + m.width / m.scale - r.right - 11
-	local top, bottom = m.y + r.top + EDGE + (has_bar(w.class) and 36 or 0), m.y + m.height / m.scale - r.bottom - 11
-	local half = math.floor((right - left - 11) / 2)
-	local tall = math.floor((bottom - top - 11 - (has_bar(w.class) and 36 or 0)) / 2)
-	s.cell, s.now = cell, nil
-	put(address, { x = cell.h == "r" and right - half or left, y = cell.v == "b" and bottom - tall or top, w = cell.h == "f" and right - left or half, h = cell.v and tall or bottom - top })
-	-- у программы может быть свой наименьший размер: возвращаем её на экран и запоминаем, что вышло
-	fit_later(address, 120, true)
-	hl.timer(function() local now = hl.get_window(address); if now and snapped[w.address] == s and s.cell == cell then s.now = place(now) end end, { timeout = 250, type = "oneshot" })
+	occupy(w, cell)
 end
 hl.on("window.close", function(w) if w and w.address then snapped[w.address] = nil end end)
 

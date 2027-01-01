@@ -63,8 +63,11 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | two fingers | scroll; in Firefox left and right go back and forward; pinch zooms |
 | three or four fingers sideways | next workspace |
 | three or four fingers up, down | all windows side by side, programs; the opposite gesture closes them |
+| drag a window to the left or right edge, a corner, the top | half, quarter, whole desktop; dragging it away restores its size |
 | pinch with four fingers | programs |
 | spread four fingers | show the desktop, again to bring the windows back |
+
+In the view of all windows (fingers up or Super+O) drag a window onto another desktop at the top, close it with the cross, or press 1, 2, 3 to go to a desktop.
 
 Old touchpads (for example ThinkPad X220) may only recognize two fingers. Use Super+Tab, Super+D and Super+H instead.
 

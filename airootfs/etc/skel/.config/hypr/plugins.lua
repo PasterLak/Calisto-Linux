@@ -2,6 +2,12 @@
 -- система просто запускается без полос (починка: calisto-plugins).
 local SO = "/usr/lib/calisto/hyprbars.so"
 local T = require("theme")
+local MINIMIZE = "/usr/lib/calisto/minimize.so"
+local m = io.open(MINIMIZE)
+if m then
+	m:close()
+	pcall(function() hl.plugin.load(MINIMIZE) end)
+end
 local f = io.open(SO)
 if not f then return end
 f:close()

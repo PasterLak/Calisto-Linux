@@ -17,6 +17,9 @@ PluginComponent {
     property var cells: []
     property var target: null
     property string wanted: ""
+    property var held: null
+    property int over: 0
+    readonly property int here: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1
     readonly property int pace: Math.min(260, Theme.mediumDuration)
     readonly property string none: ({ "de": "Keine offenen Fenster", "ru": "Нет открытых окон" })[Qt.locale().name.substring(0, 2)] ?? "No open windows"
 
@@ -46,7 +49,7 @@ PluginComponent {
     }
 
     function arrange() {
-        const W = target.width, H = target.height, gap = 28, label = 34, topEdge = 56, side = 40;
+        const W = target.width, H = target.height, gap = 28, label = 34, topEdge = 168, side = 40;
         const mon = Hyprland.focusedMonitor;
         const ox = mon?.x ?? 0, oy = mon?.y ?? 0, here = mon?.activeWorkspace?.id ?? 1;
         const list = Hyprland.toplevels.values.filter(t => t.wayland && (t.workspace?.id ?? 0) > 0 && t.lastIpcObject?.size && t.lastIpcObject.class !== "org.calisto.apps").map(t => {
@@ -83,6 +86,49 @@ PluginComponent {
             });
         }
         cells = best ? [].concat(...best.split) : [];
+    }
+
+    function run(code) {
+        Quickshell.execDetached(["hyprctl", "dispatch", code]);
+    }
+
+    function visit(desk) {
+        wanted = "";
+        run(`hl.dsp.focus({ workspace = "${desk}" })`);
+        hide();
+    }
+
+    function send(cell, desk) {
+        run(`hl.dsp.window.move({ workspace = "${desk}", follow = false, window = "address:0x${cell.top.address}" })`);
+        again.restart();
+    }
+
+    function shut(cell) {
+        run(`hl.dsp.window.close({ window = "address:0x${cell.top.address}" })`);
+    }
+
+    Connections {
+        target: Hyprland.toplevels
+        enabled: root.active
+        function onValuesChanged() { again.restart(); }
+    }
+    Timer {
+        id: again
+        interval: 120
+        onTriggered: {
+            Hyprland.refreshToplevels();
+            redo.restart();
+        }
+    }
+    Timer {
+        id: redo
+        interval: 60
+        onTriggered: {
+            if (!root.active || !root.spread || root.held)
+                return;
+            root.chosen = -1;
+            root.arrange();
+        }
     }
 
     Timer {
@@ -159,6 +205,8 @@ PluginComponent {
                         root.chosen = (root.chosen + 1) % n;
                     else if (n && (e.key === Qt.Key_Left || e.key === Qt.Key_Up || e.key === Qt.Key_Backtab))
                         root.chosen = (root.chosen + n - (root.chosen < 0 ? 0 : 1)) % n;
+                    else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_3)
+                        root.visit(e.key - Qt.Key_0);
                     else if (root.chosen >= 0 && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space))
                         root.pick(root.cells[root.chosen]);
                     else
@@ -176,6 +224,68 @@ PluginComponent {
                     font.pixelSize: 20
                 }
 
+                Row {
+                    id: desks
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.spread ? 18 : -height
+                    spacing: 18
+                    opacity: root.spread ? 1 : 0
+                    Behavior on y { NumberAnimation { duration: root.pace; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: root.pace } }
+                    Repeater {
+                        model: 3
+                        delegate: Rectangle {
+                            id: desk
+                            required property int index
+                            readonly property int number: index + 1
+                            readonly property real ratio: height / (root.target?.height ?? 1)
+                            height: 116
+                            width: Math.round(height * (root.target?.width ?? 16) / (root.target?.height ?? 9))
+                            radius: 12
+                            clip: true
+                            color: Qt.alpha(Theme.surfaceContainer, 0.7)
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: desk.number
+                                color: Qt.alpha(Theme.surfaceText, 0.55)
+                                font.pixelSize: 26
+                            }
+                            Repeater {
+                                model: root.cells.filter(c => c.desk === desk.number)
+                                delegate: ClippingRectangle {
+                                    id: mini
+                                    required property var modelData
+                                    x: modelData.x * desk.ratio
+                                    y: modelData.y * desk.ratio
+                                    width: modelData.w * desk.ratio
+                                    height: modelData.h * desk.ratio
+                                    radius: 4
+                                    color: Theme.surfaceContainerHigh
+                                    border.width: 1
+                                    border.color: Qt.alpha(Theme.surfaceText, 0.3)
+                                    ScreencopyView {
+                                        anchors.fill: parent
+                                        captureSource: mini.modelData?.top?.wayland ?? null
+                                        live: false
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 12
+                                color: root.held && root.over === desk.number ? Qt.alpha(Theme.primary, 0.25) : "transparent"
+                                border.width: root.over === desk.number || desk.number === root.here ? 2 : 1
+                                border.color: root.over === desk.number || desk.number === root.here ? Theme.primary : Qt.alpha(Theme.surfaceText, 0.22)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.visit(desk.number)
+                            }
+                        }
+                    }
+                }
+
                 Repeater {
                     model: root.cells
                     delegate: Item {
@@ -184,6 +294,12 @@ PluginComponent {
                         required property int index
                         readonly property bool out: root.spread || !modelData.here
                         readonly property bool lit: root.chosen === index
+                        property real dx: 0
+                        property real dy: 0
+                        z: root.held === modelData ? 10 : 0
+                        scale: root.held === modelData ? 0.55 : 1
+                        Behavior on scale { NumberAnimation { duration: 120 } }
+                        transform: Translate { x: cell.dx; y: cell.dy }
                         x: out ? modelData.tx : modelData.x
                         y: out ? modelData.ty : modelData.y
                         width: out ? modelData.tw : modelData.w
@@ -238,11 +354,65 @@ PluginComponent {
                             }
                         }
                         MouseArea {
+                            id: grip
                             anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: root.chosen = cell.index
-                            onClicked: root.pick(cell.modelData)
+                            cursorShape: root.held ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                            property point start
+                            property bool moved: false
+                            function at(e) { return mapToItem(desks.parent, e.x, e.y); }
+                            onPressed: e => {
+                                start = at(e);
+                                moved = false;
+                            }
+                            onPositionChanged: e => {
+                                root.chosen = cell.index;
+                                if (!pressed)
+                                    return;
+                                const p = at(e);
+                                if (!moved && Math.hypot(p.x - start.x, p.y - start.y) < 12)
+                                    return;
+                                moved = true;
+                                root.held = cell.modelData;
+                                cell.dx = p.x - (cell.x + cell.width / 2);
+                                cell.dy = p.y - (cell.y + cell.height / 2);
+                                const d = desks.childAt(p.x - desks.x, p.y - desks.y);
+                                root.over = d?.number ?? 0;
+                            }
+                            onReleased: {
+                                if (moved && root.over > 0 && root.over !== cell.modelData.desk)
+                                    root.send(cell.modelData, root.over);
+                                root.held = null;
+                                root.over = 0;
+                                cell.dx = 0;
+                                cell.dy = 0;
+                            }
+                            onCanceled: {
+                                root.held = null;
+                                root.over = 0;
+                                cell.dx = 0;
+                                cell.dy = 0;
+                            }
+                            onClicked: if (!moved) root.pick(cell.modelData)
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; top: parent.top; margins: 8 }
+                            width: 28
+                            height: 28
+                            radius: 14
+                            color: Theme.error
+                            visible: cell.lit && root.spread && !root.held
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: "✕"
+                                color: Theme.surface
+                                font.pixelSize: 13
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.shut(cell.modelData)
+                            }
                         }
                     }
                 }

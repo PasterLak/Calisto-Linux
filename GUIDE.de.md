@@ -63,8 +63,11 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | zwei Finger | scrollen; in Firefox links und rechts: zurück und vor; auf- und zuziehen: Zoom |
 | drei oder vier Finger zur Seite | nächste Arbeitsfläche |
 | drei oder vier Finger hoch, runter | alle Fenster nebeneinander, Programme; die Gegenrichtung schließt sie |
+| Fenster an den linken oder rechten Rand, in eine Ecke, nach oben ziehen | Hälfte, Viertel, ganze Fläche; Wegziehen stellt die Größe wieder her |
 | vier Finger zusammenziehen | Programme |
 | vier Finger spreizen | Schreibtisch zeigen, noch einmal holt die Fenster zurück |
+
+In der Übersicht aller Fenster (Finger hoch oder Super+O) lässt sich ein Fenster oben auf eine andere Arbeitsfläche ziehen und mit dem Kreuz schließen. Die Tasten 1, 2, 3 öffnen eine Arbeitsfläche.
 
 Alte Touchpads (zum Beispiel ThinkPad X220) erkennen vielleicht nur zwei Finger. Dann helfen Super+Tab, Super+D und Super+H.
 
