@@ -7,7 +7,10 @@ XML = """<node><interface name="org.freedesktop.impl.portal.Settings">
 <method name="ReadAll"><arg type="as" direction="in"/><arg type="a{sa{sv}}" direction="out"/></method>
 <method name="Read"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="out"/></method>
 <signal name="SettingChanged"><arg type="s"/><arg type="s"/><arg type="v"/></signal>
-<property name="version" type="u" access="read"/></interface></node>"""
+<property name="version" type="u" access="read"/></interface>
+<interface name="org.freedesktop.impl.portal.Wallpaper"><method name="SetWallpaperURI">
+<arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/>
+</method></interface></node>"""
 
 class LowPortal:
     def __init__(self):
@@ -21,7 +24,18 @@ class LowPortal:
 
     def export(self, bus, _):
         self.bus = bus
-        bus.register_object("/org/freedesktop/portal/desktop", Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], self.call, lambda *_: GLib.Variant("u", 1), None)
+        settings, wallpaper = Gio.DBusNodeInfo.new_for_xml(XML).interfaces
+        bus.register_object("/org/freedesktop/portal/desktop", settings, self.call, lambda *_: GLib.Variant("u", 1), None)
+        bus.register_object("/org/freedesktop/portal/desktop", wallpaper, self.wallpaper, None, None)
+
+    def wallpaper(self, bus, sender, path, iface, method, args, inv):
+        def done(p, res):
+            try: ok = p.wait_check_finish(res)
+            except GLib.Error: ok = False
+            inv.return_value(GLib.Variant("(u)", (0 if ok else 2,)))
+        name = Gio.File.new_for_uri(args.unpack()[3]).get_path()
+        try: Gio.Subprocess.new(["calisto-wallpaper", name or "-"], Gio.SubprocessFlags.STDOUT_SILENCE).wait_check_async(None, done)
+        except GLib.Error: inv.return_value(GLib.Variant("(u)", (2,)))
 
     def call(self, bus, sender, path, iface, method, args, inv):
         v = GLib.Variant("u", self.value); a = args.unpack()

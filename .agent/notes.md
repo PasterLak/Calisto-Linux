@@ -99,3 +99,4 @@
 - Пока открыт слой с `WlrKeyboardFocus.Exclusive`, выбор окна не держится: при закрытии слоя Hyprland возвращает фокус прежнему окну. Окно выбирать после закрытия слоя.
 - Конец перетаскивания Lua не видит. Его ловит плагин `minimize.cpp` (сигнал `dragController`) и зовёт `calisto.dropped` через `hyprctl eval`.
 - В `ClippingRectangle` у вложенных элементов `parent` это внутренний слой, а не сам прямоугольник: обращаться по `id`.
+- «Сделать фоном» в Nautilus идёт через портал Wallpaper. Ни hyprland, ни gtk его не дают, отвечает `lowportal.py` (служба `calisto-apps`).
