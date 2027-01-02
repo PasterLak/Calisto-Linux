@@ -140,6 +140,7 @@ Firefox, Nautilus (files), kitty (terminal), Calisto editor and photo viewer, Lo
 - **Power:** saver, balanced and performance are in the battery icon. Calisto Settings has separate choices for mains and battery.
 - **Protect the battery:** Calisto Settings, "Protect the battery": choose a limit and press "Apply to hardware". If the laptop cannot do this, the window says so.
 - **External monitor:** desktops 1–3 are on the laptop, desktop 4 on the monitor. Unplug it and its windows move to the laptop, plug it in and they return. With the lid closed only the external screen is used.
+- **Power button:** a short press does nothing, so the laptop does not turn off by accident. To shut down: Super+X.
 - **Low battery:** a warning at 5 %, the laptop turns itself off at 2 %.
 - **Fingerprint:** if there is a reader, Calisto Settings shows "Fingerprint". Record a finger there, then the lock screen accepts it. Logging in still needs the password.
 - **Firmware:** `fwupdmgr update`.

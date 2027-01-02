@@ -113,3 +113,4 @@
 - `NoExtract` в обоих `pacman.conf`: лишние начертания JetBrains Mono Nerd и переводы кроме de, en, ru.
 - `calisto-hyprbars` нарочно не привязан к точной версии Hyprland: иначе pacman остановил бы всё обновление до пересборки плагина. Несовпадение чинит `calisto-plugins`.
 - Регион Wi-Fi ставит `system-setup` по часовому поясу, на образе он не задан.
+- `logind.conf.d/power-key.conf` нарочно не в `pkgs/calisto/files`: созданный вручную такой же файл остановил бы обновление конфликтом. На образе он из `airootfs`, при обновлении его пишет `calisto.install`, если файла нет.

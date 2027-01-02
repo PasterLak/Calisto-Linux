@@ -7,6 +7,11 @@ post_upgrade() {
     sed -i '/^tmpfs[[:space:]]\+\/tmp[[:space:]]/{/nosuid/!s/mode=1777/nosuid,nodev,mode=1777/}' /etc/fstab
     [ "$(findmnt -no FSTYPE /)" != btrfs ] || systemctl enable --now btrfs-scrub@-.timer >/dev/null 2>&1
   fi
+  if [ "$(vercmp "$2" 1.0.15)" -lt 0 ]; then
+    f=/etc/systemd/logind.conf.d/power-key.conf
+    [ -e $f ] || { install -d -m755 ${f%/*}; printf '[Login]\nHandlePowerKey=ignore\n' > $f; chmod 644 $f; }
+    systemctl reload systemd-logind >/dev/null 2>&1
+  fi
   /usr/local/lib/calisto/system-setup
   # ключ подписи: нужен, только если связка ключей уже создана (на образе её нет)
   [ -d /etc/pacman.d/gnupg/private-keys-v1.d ] && pacman-key --populate calisto >/dev/null 2>&1
