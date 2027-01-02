@@ -3,7 +3,7 @@ useradd -m -c "Calisto Live" -G wheel,video,audio,input,storage -s /bin/bash liv
 passwd -d live
 echo 'live ALL=(ALL:ALL) NOPASSWD: SETENV: ALL' > /etc/sudoers.d/00-live
 chmod 440 /etc/sudoers.d/00-live
-printf '\n[initial_session]\ncommand = "start-hyprland"\nuser = "live"\n' >> /etc/greetd/config.toml
+printf '\n[initial_session]\ncommand = "systemd-cat -t hyprland start-hyprland"\nuser = "live"\n' >> /etc/greetd/config.toml
 mkdir -p /run/calisto
 for f in /run/archiso/bootmnt/arch/x86_64/airootfs.sfs /run/archiso/copytoram/airootfs.sfs; do [[ -f $f ]] && ln -sfn "$f" /run/calisto/airootfs.sfs; done
 desk=/home/live/Desktop; mkdir -p "$desk"

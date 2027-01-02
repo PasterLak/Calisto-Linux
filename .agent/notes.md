@@ -114,3 +114,4 @@
 - `calisto-hyprbars` нарочно не привязан к точной версии Hyprland: иначе pacman остановил бы всё обновление до пересборки плагина. Несовпадение чинит `calisto-plugins`.
 - Регион Wi-Fi ставит `system-setup` по часовому поясу, на образе он не задан.
 - `logind.conf.d/power-key.conf` нарочно не в `pkgs/calisto/files`: созданный вручную такой же файл остановил бы обновление конфликтом. На образе он из `airootfs`, при обновлении его пишет `calisto.install`, если файла нет.
+- Сеанс запускается через `systemd-cat -t hyprland`: иначе текст Hyprland остаётся на tty1 и виден при выключении. Читать: `journalctl -t hyprland`.

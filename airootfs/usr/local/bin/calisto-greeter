@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 DEMO = "--demo" in sys.argv
-SESSION = ["start-hyprland"]
+SESSION = ["systemd-cat", "-t", "hyprland", "start-hyprland"]
 LAST = "/var/lib/calisto/last-user"
 WALL = "/usr/share/backgrounds/calisto/calisto-12.jpg"
 T = {"en": ("Password", "Wrong password", "Signing in…", "Caps Lock is on", "Restart", "Shut down", "Sleep", "Other user", "No answer, please try again", "Too many wrong passwords. Try again in {} min"),
