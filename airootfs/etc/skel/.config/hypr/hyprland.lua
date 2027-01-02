@@ -4,9 +4,11 @@
 -- Язык, выбранный в окне приветствия
 local lang = io.open(os.getenv("HOME") .. "/.config/calisto/lang")
 if lang then
-	local code = lang:read("l"); lang:close()
-	hl.env("LANG", code)
-	hl.env("LC_TIME", code:sub(1, 2) == "en" and "en_GB.UTF-8" or code) -- даты на том же языке
+	local code = lang:read("l") or ""; lang:close()
+	if code:match("^%a%a_%a%a") then
+		hl.env("LANG", code)
+		hl.env("LC_TIME", code:sub(1, 2) == "en" and "en_GB.UTF-8" or code) -- даты на том же языке
+	end
 end
 
 hl.env("XCURSOR_THEME", "capitaine-cursors")

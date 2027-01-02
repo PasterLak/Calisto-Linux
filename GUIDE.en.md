@@ -50,7 +50,7 @@ If the screen stays black, choose "simple graphics" in the boot menu.
 | Super+L, Super+X | lock, shut down |
 | Ctrl+Shift+Esc | task manager, press again to close it |
 | Super+U | update the system |
-| Print, Ctrl+Print, Alt+Print | screenshot of an area, the screen, a window |
+| Print or Super+Shift+S, Ctrl+Print, Alt+Print | screenshot of an area, the screen, a window |
 | Super+Shift+R | record the screen with sound: start and stop. Videos are in `Videos/Screencasts` |
 | Alt+Shift | keyboard layout: German, Russian |
 

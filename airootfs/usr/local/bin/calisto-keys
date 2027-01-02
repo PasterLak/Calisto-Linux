@@ -30,7 +30,7 @@ TEXT = {
   "Record screen: start, stop": ("Aufnahme starten, beenden", "Запись экрана: начать, закончить")},
  "media": {
   "Volume up": ("Lauter", "Громче"), "Volume down": ("Leiser", "Тише"), "Mute": ("Stumm", "Без звука"), "Mute microphone": ("Mikrofon stumm", "Выключить микрофон"), "Play/pause": ("Wiedergabe, Pause", "Играть, пауза"),
-  "Next track": ("Nächster Titel", "Следующая песня"), "Previous track": ("Vorheriger Titel", "Предыдущая песня"), "Brighter": ("Heller", "Ярче"), "Darker": ("Dunkler", "Темнее")},
+  "Stop": ("Stopp", "Остановить"), "Next track": ("Nächster Titel", "Следующая песня"), "Previous track": ("Vorheriger Titel", "Предыдущая песня"), "Brighter": ("Heller", "Ярче"), "Darker": ("Dunkler", "Темнее")},
 }
 MOUSE = {"mouse:272": ("Linke Maustaste", "Левая кнопка мыши", "Left mouse button"), "mouse:273": ("Rechte Maustaste", "Правая кнопка мыши", "Right mouse button"), "mouse_down": ("Mausrad runter", "Колесо вниз", "Wheel down"), "mouse_up": ("Mausrad hoch", "Колесо вверх", "Wheel up")}
 TITLE = ("Tastenkürzel", "Клавиши Calisto", "Shortcuts")

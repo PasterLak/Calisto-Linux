@@ -7,6 +7,21 @@ if saved then saved:close() end
 local rule = hl.window_rule({ name = "calisto-float", match = { class = ".*" }, float = true })
 rule:set_enabled(M.floating)
 
+local function language()
+	local f = io.open((os.getenv("HOME") or "") .. "/.config/calisto/lang")
+	local code = f and f:read("l")
+	if f then f:close() end
+	return (code and code ~= "" and code or os.getenv("LANG") or "en"):sub(1, 2)
+end
+local MODES = { de = { "Freie Fenster", "Kacheln" }, ru = { "Свободные окна", "Плитка" }, en = { "Floating windows", "Tiling" } }
+local DIALOGS = { "org.calisto.welcome", "org.calisto.first", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares", "org.gnome.NautilusPreviewer" }
+local function is_dialog(class)
+	for _, n in ipairs(DIALOGS) do
+		if n == class or (n:sub(-2) == ".*" and class:sub(1, #n - 2) == n:sub(1, -3)) then return true end
+	end
+	return false
+end
+
 function M.toggle_tiling()
 	M.floating = not M.floating
 	rule:set_enabled(M.floating)
@@ -17,14 +32,16 @@ function M.toggle_tiling()
 	local ws = hl.get_active_workspace()
 	if ws then
 		for _, w in ipairs(hl.get_workspace_windows(ws)) do
-			hl.dispatch(hl.dsp.window.float({ action = M.floating and "enable" or "disable", window = "address:" .. w.address }))
+			if not w.pinned and not is_dialog(w.class or "") then
+				hl.dispatch(hl.dsp.window.float({ action = M.floating and "enable" or "disable", window = "address:" .. w.address }))
+			end
 		end
 	end
-	hl.exec_cmd("notify-send -t 1500 -a Calisto '" .. (M.floating and "Floating windows" or "Tiling") .. "'")
+	hl.exec_cmd("notify-send -t 1500 -a Calisto '" .. (MODES[language()] or MODES.en)[M.floating and 1 or 2] .. "'")
 end
 
 -- Диалоги всегда свободные, даже в режиме плитки
-for _, class in ipairs({ "org.calisto.welcome", "org.calisto.first", "org.calisto.apps", "org.calisto.desk", "calisto-tasks", "xdg-desktop-portal.*", "calamares", "io.calamares.calamares", "org.gnome.NautilusPreviewer" }) do
+for _, class in ipairs(DIALOGS) do
 	hl.window_rule({ match = { class = "^(" .. class .. ")$" }, float = true, center = true })
 end
 hl.window_rule({ match = { title = "^(Picture-in-Picture|Bild-im-Bild|Картинка в картинке)$" }, float = true, pin = true })

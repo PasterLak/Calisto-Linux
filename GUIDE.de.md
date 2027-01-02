@@ -50,7 +50,7 @@ Bleibt der Bildschirm schwarz, wähle im Bootmenü „einfache Grafik“.
 | Super+L, Super+X | sperren, ausschalten |
 | Strg+Umschalt+Esc | Task-Manager, noch einmal schließt ihn |
 | Super+U | System aktualisieren |
-| Druck, Strg+Druck, Alt+Druck | Bildschirmfoto: Bereich, Bildschirm, Fenster |
+| Druck oder Super+Umschalt+S, Strg+Druck, Alt+Druck | Bildschirmfoto: Bereich, Bildschirm, Fenster |
 | Super+Umschalt+R | Bildschirm mit Ton aufnehmen: starten und beenden. Videos liegen in `Videos/Screencasts` |
 | Alt+Umschalt | Tastatur: Deutsch, Russisch |
 

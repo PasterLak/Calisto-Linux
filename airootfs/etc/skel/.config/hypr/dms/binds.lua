@@ -75,6 +75,7 @@ hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }), { description =
 
 -- Bildschirmfotos
 hl.bind("Print", hl.dsp.exec_cmd("dms screenshot"), { description = "Screenshot: area" })
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("dms screenshot"), { description = "Screenshot: area" })
 hl.bind("CTRL + Print", hl.dsp.exec_cmd("dms screenshot full"), { description = "Screenshot: everything" })
 hl.bind("ALT + Print", hl.dsp.exec_cmd("dms screenshot window"), { description = "Screenshot: window" })
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("calisto-record"), { description = "Record screen: start, stop" })
@@ -85,6 +86,8 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("dms ipc call audio decrement 5"
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("dms ipc call audio mute"), { locked = true, description = "Mute" })
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("dms ipc call audio micmute"), { locked = true, description = "Mute microphone" })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("dms ipc call mpris playPause"), { locked = true, description = "Play/pause" })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("dms ipc call mpris playPause"), { locked = true, description = "Play/pause" })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("dms ipc call mpris stop"), { locked = true, description = "Stop" })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("dms ipc call mpris next"), { locked = true, description = "Next track" })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("dms ipc call mpris previous"), { locked = true, description = "Previous track" })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd([[dms ipc call brightness increment 5 ""]]), { locked = true, repeating = true, description = "Brighter" })

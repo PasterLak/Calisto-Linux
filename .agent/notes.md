@@ -115,3 +115,5 @@
 - Регион Wi-Fi ставит `system-setup` по часовому поясу, на образе он не задан.
 - `logind.conf.d/power-key.conf` нарочно не в `pkgs/calisto/files`: созданный вручную такой же файл остановил бы обновление конфликтом. На образе он из `airootfs`, при обновлении его пишет `calisto.install`, если файла нет.
 - Сеанс запускается через `systemd-cat -t hyprland`: иначе текст Hyprland остаётся на tty1 и виден при выключении. Читать: `journalctl -t hyprland`.
+- Ошибка в `hyprland.lua` до `require("dms.binds")` оставляет стол почти без клавиш. Так было при пустом `~/.config/calisto/lang`: всё, что читается из файлов, проверять до использования.
+- `calisto-rollback` берёт диск по `/.snapshots`, а не по `/home`: `/home` бывает отдельным разделом.

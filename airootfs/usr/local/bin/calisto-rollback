@@ -21,7 +21,8 @@ if [[ ${1:-} == --clean ]]; then
 fi
 n=${1:-$(sed -n 's/.*subvol=\/\?@snapshots\/\([0-9]*\)\/snapshot.*/\1/p' /proc/cmdline)}
 [[ $n =~ ^[0-9]+$ ]] || { snapper -c root list 2>/dev/null || ls /.snapshots; echo "$use"; exit 1; }
-dev=$(findmnt -no SOURCE /home | sed 's/\[.*//')
+dev=$(findmnt -no SOURCE /.snapshots | head -1 | sed 's/\[.*//')
+[[ $dev ]] || { echo "$none $n"; exit 1; }
 m=$(mktemp -d); mount -o subvolid=5 "$dev" "$m"; trap 'umount "$m"; rmdir "$m"' EXIT
 [[ -d $m/@snapshots/$n/snapshot ]] || { echo "$none $n"; exit 1; }
 read -rp "$ask $n: " a; [[ $a == [jJyYдД] ]] || exit 1

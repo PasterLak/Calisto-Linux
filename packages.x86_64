@@ -123,6 +123,8 @@ file-roller
 sushi
 gvfs
 gvfs-mtp
+gvfs-afc
+gvfs-gphoto2
 gvfs-smb
 udisks2
 7zip

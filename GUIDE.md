@@ -50,7 +50,7 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 | Super+L, Super+X | блокировка, выключение |
 | Ctrl+Shift+Esc | диспетчер задач (btop в прозрачном окне), ещё раз закрывает |
 | Super+U | обновить систему |
-| Print, Ctrl+Print, Alt+Print | снимок области, экрана, окна |
+| Print или Super+Shift+S, Ctrl+Print, Alt+Print | снимок области, экрана, окна |
 | Super+Shift+R | запись экрана со звуком: начать и закончить, видео лежат в `Videos/Screencasts` |
 | Alt+Shift | раскладка: немецкая, русская |
 
