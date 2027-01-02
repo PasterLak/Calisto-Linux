@@ -18,13 +18,13 @@ T = {
 }
 MORE = {
  "de": dict(next="Weiter", finish="Fertig", first="Schritt {} von {}", netq="Mit dem Internet verbinden", netok="Verbunden", netno="Noch nicht verbunden", netopen="Netze anzeigen", lookq="So soll es aussehen", apps="Programme und Geräte", appsq="Was wird noch gebraucht?", appsqs="Alles lässt sich später in den Calisto-Einstellungen nachholen",
-   office="Office", offices="Word, Excel und PowerPoint öffnen", libre="LibreOffice", libres="Bewährt, öffnet fast alles. Etwa 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: nah an Microsoft Office, aber sehr neu. Etwa 800 MB aus dem AUR", get="Installieren", has="Installiert",
+   office="Office", offices="Word, Excel und PowerPoint öffnen", libre="LibreOffice", libres="Bewährt, öffnet fast alles. Etwa 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: nah an Microsoft Office, aber sehr neu. Etwa 800 MB aus dem AUR", get="Installieren", has="Installiert", nvidia="NVIDIA-Treiber", nvidias="Schneller als der eingebaute Treiber. Wird geladen, etwa 400 MB, danach neu starten",
    printer="Drucker", printers="Hinzufügen und einstellen", backup="Datensicherung", backups="Eigene Dateien auf eine andere Platte oder ins Netz sichern", night="Nachtlicht", nights="Wärmeres Bild am Abend. Klick auf die Zeile öffnet den Zeitplan", ready="Alles bereit", updn="Calisto, Programme und Flatpak", readys="Super öffnet die Programme, Super + F1 zeigt alle Tastenkürzel"),
  "ru": dict(next="Далее", finish="Готово", first="Шаг {} из {}", netq="Подключение к интернету", netok="Подключено", netno="Пока не подключено", netopen="Показать сети", lookq="Как всё будет выглядеть", apps="Программы и устройства", appsq="Что ещё понадобится?", appsqs="Всё это можно поставить и позже в настройках Calisto",
-   office="Офис", offices="Открывать Word, Excel и PowerPoint", libre="LibreOffice", libres="Проверенный, открывает почти всё. Около 500 МБ", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: похожи на Microsoft Office, но совсем новые. Около 800 МБ из AUR", get="Установить", has="Установлен",
+   office="Офис", offices="Открывать Word, Excel и PowerPoint", libre="LibreOffice", libres="Проверенный, открывает почти всё. Около 500 МБ", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: похожи на Microsoft Office, но совсем новые. Около 800 МБ из AUR", get="Установить", has="Установлен", nvidia="Драйвер NVIDIA", nvidias="Быстрее встроенного. Скачается около 400 МБ, потом нужна перезагрузка",
    printer="Принтеры", printers="Добавить и настроить", backup="Резервные копии", backups="Копия своих файлов на другой диск или в сеть", night="Ночной свет", nights="Тёплый экран вечером. Нажмите на строку, чтобы задать расписание", ready="Всё готово", updn="Calisto, программы и Flatpak", readys="Super открывает программы, Super + F1 показывает все клавиши"),
  "en": dict(next="Next", finish="Done", first="Step {} of {}", netq="Connect to the internet", netok="Connected", netno="Not connected yet", netopen="Show networks", lookq="Choose the look", apps="Programs and devices", appsq="What else do you need?", appsqs="You can also do this later in the Calisto settings",
-   office="Office", offices="Open Word, Excel and PowerPoint files", libre="LibreOffice", libres="Proven, opens almost everything. About 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: close to Microsoft Office, but very new. About 800 MB from the AUR", get="Install", has="Installed",
+   office="Office", offices="Open Word, Excel and PowerPoint files", libre="LibreOffice", libres="Proven, opens almost everything. About 500 MB", craft="ArtCraft Office", crafts="WordCraft, GridCraft, DeckCraft: close to Microsoft Office, but very new. About 800 MB from the AUR", get="Install", has="Installed", nvidia="NVIDIA driver", nvidias="Faster than the built-in one. Downloads about 400 MB, then restart",
    printer="Printers", printers="Add and set up", backup="Backups", backups="Copy your own files to another disk or the network", night="Night light", nights="Warmer screen in the evening. Click the row to set a schedule", ready="All set", updn="Calisto, programs and Flatpak", readys="Super opens the programs, Super + F1 shows all shortcuts"),
 }
 CUR = (os.environ.get("LANG") or "en")[:2]
@@ -59,9 +59,11 @@ def theme_now():
     try: return json.loads((pathlib.Path.home() / ".config/calisto/theme.json").read_text())
     except (OSError, ValueError): return {}
 
+def nvidia(): return subprocess.run(["calisto-nvidia", "--need"]).returncode == 0
+
 def marks():
     files = (pathlib.Path.home() / ".config/calisto/theme.json", pathlib.Path.home() / ".config/dms/settings.json", DONE)
-    return [f.stat().st_mtime_ns if f.exists() else 0 for f in files]
+    return [*(f.stat().st_mtime_ns if f.exists() else 0 for f in files), nvidia()]
 
 class Finger:
     KEYS = ["right-index-finger", "right-thumb", "right-middle-finger", "left-index-finger", "left-thumb", "left-middle-finger"]
@@ -222,6 +224,7 @@ class App(Adw.Application):
             a = Adw.PreferencesGroup(title=t["apps"]); page.add(a)
             o = Adw.ActionRow(title=t["office"], subtitle=t["offices"], activatable=True); o.add_prefix(Gtk.Image.new_from_icon_name("x-office-document-symbolic")); o.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             o.connect("activated", lambda *_: self.nav.push(self.office())); a.add(o)
+            if nvidia(): a.add(self.row(t["nvidia"], t["nvidias"], "video-display-symbolic", "calisto-nvidia", "--window"))
             a.add(self.row(t["printer"], t["printers"], "printer-symbolic", "system-config-printer"))
             a.add(self.row(t["backup"], t["backups"], "drive-multidisk-symbolic", "pika-backup"))
         g2 = Adw.PreferencesGroup(); page.add(g2)
@@ -309,7 +312,9 @@ class App(Adw.Application):
             elif LIVE:
                 r = self.row(t["inst"], t["insts"], "drive-harddisk-symbolic", "sudo", "-E", "calamares"); r.connect("activated", lambda *_: win.close()); g.add(r)
             else:
-                self.offices(g); g.add(self.row(t["printer"], t["printers"], "printer-symbolic", "system-config-printer")); g.add(self.row(t["store"], t["stores"], "system-software-install-symbolic", "bazaar"))
+                self.offices(g)
+                if nvidia(): g.add(self.row(t["nvidia"], t["nvidias"], "video-display-symbolic", "calisto-nvidia", "--window"))
+                g.add(self.row(t["printer"], t["printers"], "printer-symbolic", "system-config-printer")); g.add(self.row(t["store"], t["stores"], "system-software-install-symbolic", "bazaar"))
             bar = Gtk.CenterBox(margin_top=10, margin_bottom=14, margin_start=18, margin_end=18); n = Gtk.Label(label=t["first"].format(i + 1, len(steps))); n.add_css_class("dim-label"); bar.set_start_widget(n)
             b = Gtk.Button(label=t["finish" if last else "next"]); b.add_css_class("suggested-action"); b.add_css_class("pill"); b.connect("clicked", lambda *_: win.close() if last else nav.push(page(i + 1))); bar.set_end_widget(b)
             view.add_bottom_bar(bar); p = Adw.NavigationPage(child=view, title="Calisto"); p.connect("shown", lambda *_: b.grab_focus()); return p

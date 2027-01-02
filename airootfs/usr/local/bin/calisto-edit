@@ -220,7 +220,7 @@ class Win(Adw.ApplicationWindow):
         def reply(r):
             answered.append(r)
             if r == "drop": end(True)
-            elif r == "save": end(False); d.save(lambda: self.tabs.close_page(page))
+            elif r == "save": going = self.closing; end(False); d.save(lambda: (setattr(self, "closing", going), self.tabs.close_page(page)))
             else: end(False)
         self.ask(t["ask"], t["askb"].format(d.name), [("cancel", t["cancel"]), ("drop", t["drop"]), ("save", t["save"])], reply); return True
 

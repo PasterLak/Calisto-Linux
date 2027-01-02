@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+pkgs=(nvidia-open nvidia-utils egl-wayland libva-nvidia-driver)
+card() {
+  local d vendor class device
+  for d in "${CALISTO_PCI:-/sys/bus/pci/devices}"/*/; do
+    read -r vendor < "$d/vendor" && read -r class < "$d/class" && read -r device < "$d/device" || continue
+    [[ $vendor == 0x10de && $class == 0x03* ]] && (( device >= 0x1e00 )) && return 0
+  done 2>/dev/null
+  return 1
+}
+have() { pacman -Q nvidia-utils >/dev/null 2>&1; }
+source /usr/local/lib/calisto/update.sh
+case ${1:-} in
+  --need) card && ! have; exit;;
+  --window) window "NVIDIA" calisto-nvidia;;
+esac
+case ${LANG:0:2} in
+  ru) none="Подходящей карты NVIDIA нет: драйвер нужен для GTX 16xx, RTX 20xx и новее." ok="Готово. Перезагрузи компьютер: после этого заработает драйвер NVIDIA." no="Не получилось, код" close="Enter закрывает окно ";;
+  de) none="Keine passende NVIDIA-Karte: Der Treiber ist für GTX 16xx, RTX 20xx und neuer." ok="Fertig. Bitte neu starten, danach läuft der NVIDIA-Treiber." no="Hat nicht geklappt, Code" close="Enter schließt das Fenster ";;
+  *)  none="No matching NVIDIA card: the driver is for GTX 16xx, RTX 20xx and newer." ok="Done. Please restart, then the NVIDIA driver is active." no="That did not work, code" close="Press Enter to close ";;
+esac
+if ! card; then echo "$none"; read -rp "$close"; exit 1; fi
+upgrade --needed "${pkgs[@]}" && sudo systemctl enable nvidia-suspend nvidia-hibernate nvidia-resume && sudo mkinitcpio -P; rc=$?
+((rc == 0)) && echo -e "\n\e[1;32m$ok\e[0m" || echo -e "\n\e[1;31m$no $rc\e[0m"
+read -rp "$close"
+exit $rc

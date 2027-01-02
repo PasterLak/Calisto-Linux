@@ -110,6 +110,7 @@ Alles steht in den Calisto-Einstellungen unter „Aussehen“. Im Terminal geht 
 |---|---|
 | `calisto-update` | aktualisiert Calisto, Arch, AUR, Flatpak und die Fensterknöpfe |
 | `calisto-office libre` oder `craft` | installiert LibreOffice oder ArtCraft Office |
+| `calisto-nvidia` | lädt und installiert den NVIDIA-Treiber (GTX 16xx, RTX 20xx und neuer) |
 | `calisto-rollback [Nummer]` | macht einen Snapshot zum Hauptsystem |
 | `sudo calisto-rollback --clean` | löscht das alte System, das nach einem Rollback übrig ist |
 | `calisto-plugins` | baut die Fensterknöpfe für eine neue Hyprland-Version |
@@ -162,7 +163,7 @@ Wenn nach einem Update etwas kaputt ist:
 
 ## Treiber und Anpassungen
 
-- **Grafik:** AMD und Intel (Mesa, Vulkan, Videobeschleunigung). NVIDIA: Für GTX 16xx, RTX 20xx und neuer installiert der Installer den offenen Treiber selbst. Ältere Karten laufen mit nouveau.
+- **Grafik:** AMD und Intel (Mesa, Vulkan, Videobeschleunigung). NVIDIA: nouveau läuft sofort. Für GTX 16xx, RTX 20xx und neuer gibt es in `Calisto Settings` den Punkt „NVIDIA-Treiber“: Er lädt und installiert den offenen Treiber (Befehl `calisto-nvidia`), danach neu starten.
 - **Speicher:** komprimiertes zram bis 8 GB. Geht der Speicher aus, beendet `earlyoom` das größte Programm, bevor der Rechner einfriert.
 - **Netzwerk:** Die Firewall ufw ist an, eingehende Verbindungen sind gesperrt.
 - **SSD:** wöchentliches TRIM, Btrfs-Kompression.

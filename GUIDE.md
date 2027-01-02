@@ -99,6 +99,8 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 - **Загрузки:** щелчок показывает последние файлы, правая кнопка открывает папку.
 - **Корзина:** щелчок открывает, правая кнопка очищает (спросит), файл можно бросить на значок.
 
+**Ссылка на папку или файл:** в Nautilus правый щелчок, «Создать ссылку» (Ctrl+Shift+M), потом перетащи ссылку на стол.
+
 **Корзина на панели:** файлы и папки можно бросать прямо на неё мышкой, со стола и из Nautilus.
 
 **Стол:** новые файлы и папки встают в конец, после остальных.
@@ -118,6 +120,7 @@ Calisto это обычный Arch Linux с готовым рабочим сто
 | `calisto-update` | обновляет Calisto, Arch, AUR, Flatpak и плагин окон |
 | `calisto-update --server АДРЕС` | откуда брать обновления Calisto (`https://…`, `file:///папка`, `off`) |
 | `calisto-office libre` или `craft` | ставит LibreOffice или ArtCraft Office |
+| `calisto-nvidia` | скачивает и ставит драйвер NVIDIA (GTX 16xx, RTX 20xx и новее) |
 | `calisto-rollback [номер]` | делает снимок основной системой |
 | `sudo calisto-rollback --clean` | удалить старую систему, оставшуюся после отката (через неделю об этом спросит и обновление) |
 | `calisto-plugins` | пересобирает кнопки окон под новую версию Hyprland |
@@ -163,7 +166,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 
 ## Драйверы и исправления
 
-- **Видео:** AMD и Intel (Mesa, Vulkan, ускорение видео, для Intel до 2014 года отдельный драйвер). NVIDIA: открытый драйвер лежит на образе, установщик ставит его сам, если видит карту GTX 16xx, RTX 20xx или новее. Более старые карты работают на nouveau.
+- **Видео:** AMD и Intel (Mesa, Vulkan, ускорение видео, для Intel до 2014 года отдельный драйвер). NVIDIA: сразу работает встроенный nouveau. Для GTX 16xx, RTX 20xx и новее в `Calisto Settings` есть пункт «Драйвер NVIDIA»: он скачивает и ставит открытый драйвер (команда `calisto-nvidia`), потом нужна перезагрузка.
 - **Процессор:** обновления микрокода AMD и Intel.
 - **Wi-Fi, Bluetooth, звук:** полный `linux-firmware`, `sof-firmware`, PipeWire.
 - **Виртуалки:** VMware, VirtualBox, QEMU.
@@ -173,7 +176,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 - **Память:** сжатый zram до 8 ГБ, `vm.swappiness=150` под него, `earlyoom` закрывает самую большую программу раньше, чем компьютер зависнет.
 - **Игры и тяжёлые программы:** `vm.max_map_count=1048576`.
 - **NVIDIA:** включён KMS и сохранение видеопамяти при сне (`/etc/modprobe.d/calisto-nvidia.conf`).
-- **SSD:** еженедельный TRIM, сжатие Btrfs, `noatime`.
+- **SSD:** еженедельный TRIM, раз в месяц проверка данных Btrfs (`btrfs-scrub@-.timer`), сжатие Btrfs, `noatime`.
 - **Сеть:** файрвол ufw включён, входящие закрыты.
 - **Репозитории:** включён multilib, чистка старых пакетов раз в неделю.
 
@@ -198,7 +201,7 @@ Firefox, Nautilus, kitty, редактор и просмотр фото Calisto,
 - `tools/release.sh`: подписанный репозиторий обновлений в `P:\Linux\Calisto\repo`.
 - `airootfs/etc/skel`: настройки нового пользователя.
 - `airootfs/etc/calamares`: установщик.
-- `airootfs/usr/local/bin/calisto-postinstall`: последние шаги установки, в том числе NVIDIA.
+- `airootfs/usr/local/bin/calisto-postinstall`: последние шаги установки.
 - `pkgs/`: сборка hyprbars. Calamares и yay берутся из AUR.
 - `test/vm.py`: автоматическая проверка в QEMU.
 

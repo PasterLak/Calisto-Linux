@@ -56,6 +56,23 @@ Pill {
         nameFilters: ["*"]
     }
 
+    property var recent: []
+    function refresh() {
+        const list = [];
+        for (let i = 0; i < Math.min(8, files.count); i++)
+            list.push({ "fileName": files.get(i, "fileName"), "filePath": files.get(i, "filePath"), "fileIsDir": files.get(i, "fileIsDir") });
+        recent = list;
+    }
+    Connections {
+        target: files
+        function onModelReset() { root.refresh(); }
+        function onRowsInserted() { root.refresh(); }
+        function onRowsRemoved() { root.refresh(); }
+        function onDataChanged() { root.refresh(); }
+        function onLayoutChanged() { root.refresh(); }
+        function onStatusChanged() { root.refresh(); }
+    }
+
     pillRightClickAction: () => root.open(root.dir)
     glyph: "download"
     tint: "blue"
@@ -78,28 +95,24 @@ Pill {
             }
 
             Repeater {
-                model: files
+                model: root.recent
                 delegate: Rectangle {
                     id: row
-                    required property int index
-                    required property string fileName
-                    required property string filePath
-                    required property bool fileIsDir
-                    visible: index < 8
+                    required property var modelData
                     width: parent?.width ?? 0
-                    height: visible ? 42 : 0
+                    height: 42
                     radius: 12
                     color: area.containsMouse ? Qt.alpha(Theme.surfaceText, 0.09) : "transparent"
                     DankIcon {
                         id: kind
                         anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                        name: row.fileIsDir ? "folder" : root.icon(row.fileName)
+                        name: row.modelData.fileIsDir ? "folder" : root.icon(row.modelData.fileName)
                         size: 22
                         color: Theme.primary
                     }
                     StyledText {
                         anchors { left: kind.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        text: row.fileName
+                        text: row.modelData.fileName
                         elide: Text.ElideMiddle
                         color: Theme.surfaceText
                         font.pixelSize: Theme.fontSizeMedium
@@ -110,7 +123,7 @@ Pill {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            root.open(row.filePath);
+                            root.open(row.modelData.filePath);
                             pop.closePopout?.();
                         }
                     }

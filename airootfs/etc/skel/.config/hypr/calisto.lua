@@ -401,7 +401,7 @@ end, { timeout = 300, type = "repeat" })
 function M.terminal()
 	local w = hl.get_active_window()
 	if w and w.class == "org.gnome.Nautilus" and not M.on_desktop then
-		hl.exec_cmd("calisto-terminal " .. string.format("%q", w.title))
+		hl.exec_cmd("calisto-terminal '" .. (w.title or ""):gsub("'", "'\\''") .. "'")
 	else
 		hl.exec_cmd("kitty --directory ~")
 	end

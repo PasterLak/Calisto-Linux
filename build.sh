@@ -20,15 +20,14 @@ for p in calisto calisto-wallpapers; do bash "$src/tools/files.sh" $p | (cd airo
 find . -type d -exec chmod 755 {} +; find . -type f -exec chmod 644 {} +; chmod 755 airootfs/usr/local/bin/*
 rm -f airootfs/etc/calamares/.keep
 ln -sf /run/systemd/resolve/stub-resolv.conf airootfs/etc/resolv.conf
-mkdir -p airootfs/opt/calisto/nvidia $w/nvidia; cp -l $w/nvidia/* airootfs/opt/calisto/nvidia/ 2>/dev/null || true
 pacman -Sy >/dev/null
 if ! mkarchiso -v -w $w/work -o $w/out . >$log 2>&1; then grep -iE 'error|failed|conflict|not found' $log | head -20; tail -8 $log; exit 1; fi
-cp -n $w/work/x86_64/airootfs/opt/calisto/nvidia/*.zst $w/nvidia/ 2>/dev/null || true
+[[ $(<$w/work/x86_64/airootfs/usr/share/calisto/version) == $(<"$src/VERSION") ]] || { echo "В образе не та версия Calisto"; exit 1; }
 iso=$(ls $w/out/*.iso)
 [[ -n ${CALISTO_ZSTD:-} ]] && { echo "Черновик: $iso"; exit 0; }     # черновик не затирает готовый образ и не ждёт копирования
 # сумма считается по ходу копирования: читать 3 ГБ обратно с диска Windows долго. Копию проверяет запись на флешку
 n=$(basename "$iso"); s=$(tee "$dst/$n" < "$iso" | sha256sum); echo "${s%% *}  $n" > "$dst/$n.sha256"
 [[ $(stat -c %s "$dst/$n") == $(stat -c %s "$iso") ]] || { echo "Копия образа неполная"; exit 1; }
 cp "$src/GUIDE.md" "$dst/GUIDE.md"
-ls -lh "$iso" | awk '{print "OK", $5, $9}'
+ls -lh "$iso" | awk -v v="$(<"$src/VERSION")" '{print "OK Calisto", v, $5, $9}'
 grep -iE 'warning|error' $log | grep -viE 'deprecated|xattr' | sort | uniq -c | sort -rn | head -8 || true

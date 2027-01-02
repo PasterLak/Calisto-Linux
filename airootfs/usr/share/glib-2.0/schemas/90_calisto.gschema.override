@@ -11,3 +11,6 @@ button-layout=':minimize,maximize,close'
 
 [io.github.celluloid-player.Celluloid]
 mpv-options='hwdec=auto-safe'
+
+[org.gnome.nautilus.preferences]
+show-create-link=true

@@ -18,6 +18,9 @@ CSS = """
 .view .dock label { min-width: 52px; font-feature-settings: "tnum"; }
 """
 natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
+def stamp(p):
+    try: return os.stat(p).st_mtime_ns
+    except OSError: return 0
 def is_image(p): return (Gio.content_type_guess(p, None)[0] or "").startswith("image/")
 
 class Canvas(Gtk.Widget):
@@ -67,7 +70,7 @@ class Canvas(Gtk.Widget):
 
 class Win(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title=t["app"], default_width=1100, default_height=min(740, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60)); self.add_css_class("view"); self.files = []; self.i = 0; self.cache = collections.OrderedDict(); self.anim = 0; self.busy = set(); self.idle = 0
+        super().__init__(application=app, title=t["app"], default_width=1100, default_height=min(740, Gdk.Display.get_default().get_monitors()[0].get_geometry().height - 60)); self.add_css_class("view"); self.files = []; self.i = 0; self.cache = collections.OrderedDict(); self.anim = 0; self.busy = set(); self.idle = 0; self.stamps = {}; self.watch = None; self.soon = 0
         self.canvas = Canvas(self.label); self.head = Adw.HeaderBar(); self.name = Adw.WindowTitle(title=t["app"]); self.head.set_title_widget(self.name)
         b = Gtk.Button(icon_name="document-open-symbolic", tooltip_text=t["open"]); b.connect("clicked", lambda *_: self.dialog()); self.head.pack_start(b)
         self.dock = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER, valign=Gtk.Align.END); self.dock.add_css_class("dock"); self.pct = Gtk.Button(label=""); self.pct.connect("clicked", lambda *_: self.canvas.toggle())
@@ -110,13 +113,29 @@ class Win(Adw.ApplicationWindow):
         self.page.set_visible(not self.files); self.dock.set_visible(bool(self.files)); p = self.path
         self.name.set_title(os.path.basename(p) if p else t["app"]); self.name.set_subtitle(f"{self.i + 1} / {len(self.files)}" if p else ""); self.set_title(os.path.basename(p) if p else t["app"])
         if not p: self.canvas.show(None); return
-        if p in self.cache: self.display(p)
+        self.follow(p)
+        if self.valid(p): self.display(p)
         else: self.load(p)
         for s in (1, -1): self.load(self.files[(self.i + s) % len(self.files)])      # соседние заранее: листание без ожидания
 
+    def valid(self, p): return p in self.cache and self.stamps.get(p) == stamp(p)
+
+    def follow(self, p):
+        if self.watch: self.watch.cancel()
+        if self.soon: GLib.source_remove(self.soon); self.soon = 0
+        def again():
+            self.soon = 0
+            if p == self.path and os.path.exists(p) and not self.valid(p): self.load(p)
+            return False
+        def changed(*_):
+            if p != self.path: return
+            if self.soon: GLib.source_remove(self.soon)
+            self.soon = GLib.timeout_add(400, again)
+        self.watch = Gio.File.new_for_path(p).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES); self.watch.connect("changed", changed)
+
     def load(self, p):
-        if p in self.cache or p in self.busy: return
-        self.busy.add(p)
+        if p in self.busy or self.valid(p): return
+        self.cache.pop(p, None); self.stamps[p] = stamp(p); self.busy.add(p)
         def fail(e):
             self.busy.discard(p); self.cache[p] = None
             if p == self.path: self.display(p)

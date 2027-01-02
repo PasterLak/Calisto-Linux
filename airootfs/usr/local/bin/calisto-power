@@ -15,15 +15,20 @@ now() {
   [[ $battery ]] && echo battery || echo ac
 }
 charge() {
-  local d type scope n
-  for d in /sys/class/power_supply/*/; do
+  local d type scope n a b sum=0 count=0 now=0 full=0 whole=1
+  for d in "${CALISTO_SUPPLY:-/sys/class/power_supply}"/*/; do
     read -r type 2>/dev/null < "$d/type" && [[ $type == Battery ]] || continue
     scope=; [[ -e $d/scope ]] && read -r scope < "$d/scope"
-    [[ $scope != Device ]] && read -r n 2>/dev/null < "$d/capacity" && { echo "$n"; return; }
+    [[ $scope != Device ]] && read -r n 2>/dev/null < "$d/capacity" || continue
+    (( sum += n, ++count ))
+    if read -r a 2>/dev/null < "$d/energy_now" && read -r b 2>/dev/null < "$d/energy_full"; then (( now += a, full += b )); else whole=; fi
   done
-  echo 100
+  if (( count == 0 )); then echo 100
+  elif (( count > 1 && full > 0 )) && [[ $whole ]]; then echo $(( now * 100 / full ))
+  else echo $(( sum / count )); fi
 }
 [[ $1 == --now ]] && { now; exit; }
+[[ $1 == --charge ]] && { charge; exit; }
 case ${LANG:0:2} in
   ru) low="Заряд %s %%: скоро выключение" body="При 2 %% ноутбук выключится сам. Сохрани работу и подключи зарядку.";;
   de) low="Akku %s %%: Gleich wird ausgeschaltet" body="Bei 2 %% schaltet sich der Laptop aus. Bitte speichern und das Ladegerät anschließen.";;

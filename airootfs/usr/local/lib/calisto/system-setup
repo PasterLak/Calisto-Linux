@@ -60,11 +60,27 @@ login_lock() {
   sed -i 's/^# *deny = 3$/deny = 5/; s/^# *unlock_time = 600$/unlock_time = 120/' $f
 }
 
+greeter_home() {
+  [[ $(getent passwd greeter | cut -d: -f6) != / ]] || usermod -d /var/lib/calisto greeter
+} >/dev/null 2>&1
+
+wifi_region() {
+  local f=/etc/conf.d/wireless-regdom zone country
+  [[ -f $f ]] && ! grep -q '^WIRELESS_REGDOM=' $f || return 0
+  zone=$(readlink /etc/localtime); zone=${zone##*/zoneinfo/}
+  country=$(awk -v z="$zone" '$3 == z {print $1; exit}' /usr/share/zoneinfo/zone.tab)
+  [[ -z $country ]] || sed -i "s/^#\(WIRELESS_REGDOM=\"$country\"\)/\1/" $f
+}
+
+mirror() {
+  grep -q 'cdn.jsdelivr.net/gh/PasterLak' /etc/pacman.conf || sed -i 's|^Server = https://raw.githubusercontent.com/PasterLak/Calisto-Linux/packages$|&\nServer = https://cdn.jsdelivr.net/gh/PasterLak/Calisto-Linux@packages|' /etc/pacman.conf
+}
+
 case $1 in
   --grub) grub_menu;;
   --boot) grub_theme --boot;;
   *)
-    skel; grub_menu; grub_theme; login_lock
+    skel; grub_menu; grub_theme; login_lock; greeter_home; wifi_region; mirror
     # kitty: обычный значок терминала вместо кота
     [[ -f /usr/share/applications/kitty.desktop ]] && sed 's/^Icon=.*/Icon=terminal/' /usr/share/applications/kitty.desktop > /usr/local/share/applications/kitty.desktop;;
 esac

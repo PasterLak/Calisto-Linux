@@ -12,15 +12,17 @@ echo ":: hyprbars, Hyprland ${have:0:8}"
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 git clone -q https://github.com/hyprwm/hyprland-plugins "$t/p"; cd "$t/p"
 pin=$(sed -n "s/.*\"$have\", *\"\([0-9a-f]*\)\".*/\1/p" hyprpm.toml | tail -1)
-[[ -n $pin ]] && git checkout -q "$pin"
+[[ -z $pin ]] || git checkout -q "$pin"
 if [[ -f /usr/lib/calisto/minimize.cpp ]] && g++ -O2 -shared -fPIC -std=c++2b -Wno-c++11-narrowing --no-gnu-unique $(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon) /usr/lib/calisto/minimize.cpp -o "$t/minimize.so" 2>"$t/log"; then
   sudo install -Dm755 "$t/minimize.so" /usr/lib/calisto/minimize.so
 fi
-if make -C hyprbars all >"$t/log" 2>&1; then
+if [[ -z $pin ]]; then echo "$no"
+elif make -C hyprbars all >"$t/log" 2>&1; then
   sudo install -Dm755 hyprbars/hyprbars.so /usr/lib/calisto/hyprbars.so
   echo "$have" | sudo tee /usr/lib/calisto/hyprbars.hash >/dev/null
   echo "$ok"
 else
   echo "$no"
   tail -3 "$t/log"
+  exit 1
 fi
